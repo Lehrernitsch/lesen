@@ -133,6 +133,9 @@
   #tonHinweis { display: none; background: #fde9e2; border: 3px solid var(--rot); border-radius: 14px;
     padding: 10px 16px; font-size: 1.2rem; margin: 0 0 14px; }
   #tonHinweis.sichtbar { display: block; }
+  .ohneTon { display: none; background: #eaf1ff; border: 3px solid #b7cdf3; border-radius: 14px;
+    padding: 10px 16px; font-size: 1.2rem; margin: 12px 0 14px; text-align: center; }
+  .ohneTon.sichtbar { display: block; }
   .silbenbild { font-weight: bold; }
   .silbenbild .silbe1, .silbenbild .silbe2 { font-weight: bold; }
   .wort.markiert.stopp .satzzeichen {
@@ -302,6 +305,7 @@
   <div class="block" id="stimmeBlock">
     <h2>5. Mit Vorlese-Stimme?</h2>
     <button id="stimmeSchalter" class="schalter"><span class="bild">🎧</span>Mit Stimme mitlesen <span class="zustand">AUS</span></button>
+    <p id="ohneTonStart" class="ohneTon"></p>
   </div>
 
   <button id="losButton">Los geht's! ▶</button>
@@ -326,6 +330,7 @@
   <div class="lesebereich">
     <div class="leseblatt">
       <p id="tonHinweis"></p>
+      <p id="ohneTonLesen" class="ohneTon"></p>
       <div id="wortBanner"><span>🔍 Tippe auf ein Wort, das du nicht verstehst.</span><button id="wortFertig">✔ Alles klar, weiter</button></div>
       <h3 id="textTitel"></h3>
       <p id="lesetext"></p>
@@ -819,13 +824,16 @@ const TEXTE = [
 /* =====================================================================
    TEMPOSTUFEN (Wörter pro Minute, ungefähr)
    aufnahme: "langsam" = beim Mitlesen mit Stimme die langsame Aufnahme in
-   normaler Geschwindigkeit nehmen (falls der Text eine hat)
+   normaler Geschwindigkeit nehmen. Hat der Text KEINE langsame Aufnahme,
+   gibt es bei dieser Stufe keine Stimme (der gelbe Kasten läuft ohne Ton).
+   rateEinzeln: Hat ein Text nur EINE Aufnahme, ist das die Gepard-Version.
+   Sie wird mit dieser Geschwindigkeit abgespielt (1 = normal, 0.85 = etwas langsamer).
    Hier kann man die Geschwindigkeit leicht anpassen.
    ===================================================================== */
 const TEMPI = [
   { id: "schildkroete", name: "Schildkröte", mit: "mit der Schildkröte", bild: "🐢", wpm: 50, aufnahme: "langsam" },
-  { id: "hase",         name: "Hase",        mit: "mit dem Hasen",       bild: "🐇", wpm: 80 },
-  { id: "gepard",       name: "Gepard",      mit: "mit dem Gepard",      bild: "🐆", wpm: 110 }
+  { id: "hase",         name: "Hase",        mit: "mit dem Hasen",       bild: "🐇", wpm: 80,  rateEinzeln: 0.85 },
+  { id: "gepard",       name: "Gepard",      mit: "mit dem Gepard",      bild: "🐆", wpm: 110, rateEinzeln: 1 }
 ];
 
 /* ---------- Zustand ---------- */
@@ -1105,7 +1113,12 @@ let ton = null, tonDatei = "", tonFehler = false;
 let folgeId = null, stoppPauseTimer = null, gestopptBei = -1;
 
 function hatStimme() { return !!TEXTE[textIndex].stimme; }
-function stimmeAktiv() { return stimmeAn && hatStimme() && !tonFehler; }
+function stimmeAktiv() { return stimmeAn && hatStimme() && !tonFehler && tonFuerTempo(); }
+/* Gibt es für die gewählte Tempostufe eine passende Aufnahme? (Schildkröte nur mit langsamer Aufnahme) */
+function tonFuerTempo() {
+  const name = TEMPI[tempoIndex].aufnahme;
+  return !(name && !TEXTE[textIndex].stimme[name]);
+}
 /* Welche Aufnahme passt zur gewählten Tempostufe? */
 function aufnahme() {
   const st = TEXTE[textIndex].stimme;
@@ -1126,6 +1139,8 @@ function aufnahmeTempo() {
 }
 function abspielTempo() {
   if (eigeneAufnahme()) return 1;   // eigene Aufnahme: normal abspielen
+  // Nur eine Aufnahme (= Gepard-Version): Gepard normal, Hase etwas langsamer
+  if (!TEXTE[textIndex].stimme.langsam && TEMPI[tempoIndex].rateEinzeln) return TEMPI[tempoIndex].rateEinzeln;
   const r = TEMPI[tempoIndex].wpm / aufnahmeTempo();
   return Math.min(Math.max(r, 0.5), 1.5);
 }
@@ -1197,6 +1212,12 @@ function zeigeStimme() {
   $("stimmeSchalter").querySelector(".zustand").textContent = stimmeAn ? "AN" : "AUS";
   $("stimmeKnopf").classList.toggle("aus", !stimmeAn);
   if (!stimmeAn) $("tonHinweis").classList.remove("sichtbar");
+  const ohneTon = stimmeAn && da && !tonFuerTempo();
+  const hinweis = TEMPI[tempoIndex].bild + " Bei diesem Text gibt es für die " + TEMPI[tempoIndex].name + " keine Stimme zum Anhören. Der gelbe Kasten läuft ohne Ton.";
+  ["ohneTonStart", "ohneTonLesen"].forEach(id => {
+    $(id).textContent = hinweis;
+    $(id).classList.toggle("sichtbar", ohneTon);
+  });
 }
 function wechsleStimme() {
   const warAn = laeuft;
@@ -1442,6 +1463,7 @@ $("tempoKnopf").onclick = () => {
   stopp();
   baueTempoliste("tempoliste2", () => {
     $("tempoFenster").classList.remove("offen");
+    zeigeStimme();
     $("tempoKnopf").textContent = TEMPI[tempoIndex].bild + " " + TEMPI[tempoIndex].name;
     if (warAn) start();
   });
@@ -1492,6 +1514,7 @@ $("zurStartseite").onclick = () => { zeige("start"); baueTextliste(); startTempo
 /* ---------- Beim Öffnen ---------- */
 function startTempo() {
   baueTempoliste("tempoliste", startTempo);
+  zeigeStimme();
 }
 (function init() {
   const tId = laden("text", null);
