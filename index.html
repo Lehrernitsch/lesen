@@ -353,7 +353,7 @@
   </div>
   <p id="aufgabeArt"></p>
   <p id="aufgabeFrage"></p>
-  <div class="hinweis">☝️ Eine oder mehrere Antworten sind richtig.</div>
+  <div class="hinweis" id="aufgabeAnzahl">☝️ Eine oder mehrere Antworten sind richtig.</div>
   <div id="antwortliste" class="antwortliste"></div>
   <p id="aufgabeMeldung"></p>
   <div class="aufgabenknoepfe">
@@ -549,9 +549,9 @@ const TEXTE = [
           frage: "Welche Überschrift passt zu diesem Abschnitt?",
           antworten: [
           { text: "Kolumbus’ Kindheit und erste Fahrten", richtig: true },
-          { text: "Wie Kolumbus zum Seefahrer wurde", richtig: true },
-          { text: "Kolumbus kauft ein großes Schiff", richtig: false },
-          { text: "Kolumbus lebt in Spanien", richtig: false }
+          { text: "Kolumbus kommt in Amerika an", richtig: false },
+          { text: "Kolumbus wird König", richtig: false },
+          { text: "Kolumbus kauft ein großes Schiff", richtig: false }
           ]
         }
       },
@@ -562,9 +562,9 @@ const TEXTE = [
           frage: "Warum wollte Kolumbus nach Westen segeln?",
           antworten: [
           { text: "Er wollte so nach Indien kommen.", richtig: true },
-          { text: "Er glaubte, dass die Erde eine Kugel ist.", richtig: true },
           { text: "Er wollte Piraten fangen.", richtig: false },
-          { text: "Im Westen lag Portugal.", richtig: false }
+          { text: "Im Westen lag Portugal.", richtig: false },
+          { text: "Er wollte zurück nach Genua.", richtig: false }
           ]
         }
       },
@@ -575,9 +575,9 @@ const TEXTE = [
           frage: "Welche Überschrift passt zu diesem Abschnitt?",
           antworten: [
           { text: "Kolumbus sucht Geld für seine Reise", richtig: true },
-          { text: "Königin Isabella hilft Kolumbus", richtig: true },
           { text: "Kolumbus wird König von Portugal", richtig: false },
-          { text: "Kolumbus segelt nach Indien", richtig: false }
+          { text: "Die lange Reise über den Ozean", richtig: false },
+          { text: "Kolumbus kommt zurück nach Spanien", richtig: false }
           ]
         }
       },
@@ -602,8 +602,8 @@ const TEXTE = [
           antworten: [
           { text: "Sie hatten nicht mehr genug zu essen.", richtig: true },
           { text: "Das Wasser wurde knapp.", richtig: true },
-          { text: "Sie hatten Angst vor Piraten.", richtig: false },
-          { text: "Ein Sturm hatte ihr Schiff kaputt gemacht.", richtig: false }
+          { text: "Die Reise dauerte schon zu lange.", richtig: true },
+          { text: "Sie hatten Angst vor Piraten.", richtig: false }
           ]
         }
       },
@@ -616,7 +616,7 @@ const TEXTE = [
           { text: "Er glaubte, er sei in Ostindien.", richtig: true },
           { text: "Die Einwohner nannten sich selbst so.", richtig: false },
           { text: "Königin Isabella hatte es ihm gesagt.", richtig: false },
-          { text: "Sie bemalten sich mit roter Farbe.", richtig: false }
+          { text: "Die Einwohner trugen bunte Kleider.", richtig: false }
           ]
         }
       },
@@ -627,9 +627,9 @@ const TEXTE = [
           frage: "Welche Überschrift passt zu diesem Abschnitt?",
           antworten: [
           { text: "Die Rückkehr nach Spanien", richtig: true },
-          { text: "Kolumbus wird gefeiert", richtig: true },
           { text: "Kolumbus bleibt für immer auf Kuba", richtig: false },
-          { text: "Alle Schiffe gehen unter", richtig: false }
+          { text: "Alle Schiffe gehen unter", richtig: false },
+          { text: "Kolumbus stirbt in Spanien", richtig: false }
           ]
         }
       },
@@ -731,10 +731,10 @@ const TEXTE = [
           art: "ueberschrift",
           frage: "Welche Überschrift passt zu diesem Abschnitt?",
           antworten: [
-          { text: "Bald ist Weihnachten!", richtig: true },
-          { text: "Wann ist endlich Weihnachten?", richtig: true },
-          { text: "Ein schöner Tag im Sommer", richtig: false },
-          { text: "Die Kinder fahren in den Urlaub", richtig: false }
+          { text: "Bist du schon bereit für Weihnachten?", richtig: true },
+          { text: "Wichern erfindet den Adventskranz", richtig: false },
+          { text: "Ein Wagenrad voller Kerzen", richtig: false },
+          { text: "Das „Rauhe Haus“ in Hamburg", richtig: false }
           ]
         }
       },
@@ -742,12 +742,12 @@ const TEXTE = [
         text: "Johann Hinrich Wichern war vor fast 200 Jahren der Leiter eines Kinderhauses. Dort betreute er in Not geratene Kinder oder Kinder, die keine Eltern mehr hatten. Diese Kinder hatten kein weihnachtlich dekoriertes und gemütliches Zuhause. Deshalb war es für Wichern besonders wichtig, die Vorweihnachtszeit und natürlich auch den Weihnachtsabend ganz besonders feierlich zu gestalten.",
         aufgabe: {
           art: "frage",
-          frage: "Um wen kümmerte sich Johann Hinrich Wichern?",
+          frage: "Um welche Kinder kümmerte sich Johann Hinrich Wichern?",
           antworten: [
           { text: "Um Kinder, die in Not geraten waren.", richtig: true },
           { text: "Um Kinder, die keine Eltern mehr hatten.", richtig: true },
-          { text: "Um alte Menschen.", richtig: false },
-          { text: "Um kranke Tiere.", richtig: false }
+          { text: "Um Kinder aus reichen Familien.", richtig: false },
+          { text: "Um Kinder, die krank waren.", richtig: false }
           ]
         }
       },
@@ -770,7 +770,7 @@ const TEXTE = [
           art: "frage",
           frage: "Wie sah der allererste Adventskranz aus?",
           antworten: [
-          { text: "Es war ein Wagenrad mit vielen Kerzen.", richtig: true },
+          { text: "Es war ein Wagenrad mit einer Kerze für jeden Tag.", richtig: true },
           { text: "Er hatte kleine rote und große weiße Kerzen.", richtig: true },
           { text: "Er hatte genau vier Kerzen.", richtig: false },
           { text: "Er war aus Gold.", richtig: false }
@@ -783,10 +783,10 @@ const TEXTE = [
           art: "ueberschrift",
           frage: "Welche Überschrift passt zu diesem Abschnitt?",
           antworten: [
-          { text: "Aus dem Wagenrad wird ein Kranz", richtig: true },
-          { text: "Warum der Adventskranz heute vier Kerzen hat", richtig: true },
-          { text: "Wichern kauft ein neues Auto", richtig: false },
-          { text: "Die Kinder backen Plätzchen", richtig: false }
+          { text: "Aus dem Wagenrad wird der Adventskranz von heute", richtig: true },
+          { text: "Die Kinder fragen jeden Tag nach Weihnachten", richtig: false },
+          { text: "Adventskränze in allen Farben", richtig: false },
+          { text: "Wichern wird Leiter eines Kinderhauses", richtig: false }
           ]
         }
       },
@@ -794,12 +794,12 @@ const TEXTE = [
         text: "Mittlerweile gibt es auf der ganzen Welt Adventskränze in allen Farben und aus verschiedenen Materialien. Wer einen klassischen Adventskranz möchte, entscheidet sich jedoch für rote Kerzen, denn diese erinnern nicht nur an Wicherns ersten Adventskranz, sondern stehen auch für Gottes Liebe.",
         aufgabe: {
           art: "frage",
-          frage: "Wofür stehen die roten Kerzen?",
+          frage: "Warum nimmt man für einen klassischen Adventskranz rote Kerzen?",
           antworten: [
           { text: "Sie erinnern an Wicherns ersten Adventskranz.", richtig: true },
           { text: "Sie stehen für Gottes Liebe.", richtig: true },
-          { text: "Sie stehen für den Schnee.", richtig: false },
-          { text: "Rote Kerzen brennen am längsten.", richtig: false }
+          { text: "Rote Kerzen brennen am längsten.", richtig: false },
+          { text: "Rote Kerzen sind am billigsten.", richtig: false }
           ]
         }
       },
@@ -807,7 +807,7 @@ const TEXTE = [
         text: "Übrigens nannte Wichern sein Kinderhaus das „Rauhe Haus“. Es steht auch heute noch in Hamburg. Jedes Jahr kannst du dort in der Vorweihnachtszeit den originalen Adventskranz mit allen roten und weißen Kerzen bestaunen.",
         aufgabe: {
           art: "frage",
-          frage: "Wo kannst du den echten, ersten Adventskranz heute sehen?",
+          frage: "Wo kannst du den originalen Adventskranz heute sehen?",
           antworten: [
           { text: "Im „Rauhen Haus“ in Hamburg", richtig: true },
           { text: "In einem Museum in München", richtig: false },
@@ -1380,6 +1380,9 @@ function zeigeAufgabe() {
   $("aufgabeNummer").textContent = "Aufgabe " + nummer + " von " + anzahl;
   $("aufgabeArt").textContent = a.art === "ueberschrift" ? "📰 Überschrift finden" : "❓ Frage zum Text";
   $("aufgabeFrage").textContent = a.frage;
+  // Wie viele Antworten sind richtig? (wird aus den Antworten gezählt)
+  const richtige = a.antworten.filter(x => x.richtig).length;
+  $("aufgabeAnzahl").textContent = "☝️ " + (richtige === 1 ? "1 Antwort ist richtig." : richtige + " Antworten sind richtig.");
   versuche = 0;
   const liste = $("antwortliste");
   liste.innerHTML = "";
