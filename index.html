@@ -151,6 +151,8 @@
   #nochmalButton { background: #eef0f3; color: var(--text); width: 76px; padding: 0; font-size: 2rem; }
   #startButton { background: var(--gruen); color: #fff; flex: 1.4; max-width: 300px; }
   #startButton.pause { background: var(--rot); }
+  #woerterButton { background: #fff7d6; color: var(--text); border: 3px solid #f2c94c; flex: 1; max-width: 230px; }
+  body.wortmodus #woerterButton { display: none; }
   #weiterButton.bereit { background: var(--blau); color: #fff; animation: wippen 1.2s ease-in-out infinite; }
   @keyframes wippen { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 
@@ -266,6 +268,8 @@
     #lesetext { font-size: 1.5rem; }
     .leseblatt { padding: 20px 18px; }
     .fuss button { font-size: 1.1rem; padding: 0 12px; }
+    #woerterButton { flex: 0 0 64px; font-size: 1.6rem; padding: 0; }
+    #woerterButton .lang { display: none; }
     #seitenAnzeige { font-size: 1rem; }
     .kopf button { padding: 0 12px; font-size: 1rem; }
     .kopfrechts { gap: 6px; }
@@ -308,6 +312,11 @@
     <p id="ohneTonStart" class="ohneTon"></p>
   </div>
 
+  <div class="block">
+    <h2>6. Fragen zwischendurch?</h2>
+    <button id="fragenSchalter" class="schalter"><span class="bild">✏️</span>Aufgaben nach jedem Abschnitt <span class="zustand">AN</span></button>
+  </div>
+
   <button id="losButton">Los geht's! ▶</button>
 </section>
 
@@ -341,6 +350,7 @@
     <button id="zurueckButton">◀ Zurück</button>
     <button id="nochmalButton" aria-label="Seite von vorne">↺</button>
     <button id="startButton">▶ Start</button>
+    <button id="woerterButton" aria-label="Unbekannte Wörter klären"><span>🔍</span><span class="lang"> Wörter klären</span></button>
     <button id="weiterButton">Weiter ▶</button>
   </div>
 </section>
@@ -1238,8 +1248,14 @@ $("nochmalButton").onclick = () => { stopp(); markiere(-1); wortIndex = -1; $("w
 $("zurueckButton").onclick = () => { if (seite > 0) { seite--; zeigeSeite(); } };
 $("weiterButton").onclick = () => {
   stopp();
-  if (wortModus) { weiterNachVerstanden(); return; }
-  $("verstandenFenster").classList.add("offen");
+  weiterNachVerstanden();
+};
+/* Unbekannte Wörter klären: Wortmodus an (Wörter mit Erklärung antippen) */
+$("woerterButton").onclick = () => {
+  stopp();
+  markiere(-1);
+  setzeWortModus(true);
+  markiereErklaerteWoerter();
 };
 
 function weiterNachVerstanden() {
@@ -1361,7 +1377,19 @@ function naechsteSeite() {
 
 /* ---------- Aufgaben ---------- */
 function seitenText(s) { return typeof s === "string" ? s : s.text; }
-function hatAufgabe(i) { const s = TEXTE[textIndex].seiten[i]; return !!(s && s.aufgabe); }
+function hatAufgabe(i) { const s = TEXTE[textIndex].seiten[i]; return fragenAn && !!(s && s.aufgabe); }
+
+/* Aufgaben ein/aus: AUS = nur lesen, Abschnitt für Abschnitt, ohne Fragen und Überschriften */
+let fragenAn = true;
+function zeigeFragen() {
+  $("fragenSchalter").classList.toggle("an", fragenAn);
+  $("fragenSchalter").querySelector(".zustand").textContent = fragenAn ? "AN" : "AUS";
+}
+function wechsleFragen() {
+  fragenAn = !fragenAn;
+  speichern("fragen", fragenAn);
+  zeigeFragen();
+}
 
 let antwortKnoepfe = [];
 let versuche = 0;
@@ -1526,6 +1554,9 @@ function startTempo() {
   const pId = laden("tempo", null);
   const pi = TEMPI.findIndex(t => t.id === pId);
   if (pi >= 0) tempoIndex = pi;
+  fragenAn = laden("fragen", true) !== false;
+  zeigeFragen();
+  $("fragenSchalter").onclick = wechsleFragen;
   stoppAmPunkt = laden("stopp", false) === true;
   zeigeStopp();
   $("stoppSchalter").onclick = wechsleStopp;
