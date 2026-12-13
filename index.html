@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lese-Tempo</title>
+<style>
+  :root {
+    --hintergrund: #fdf8ee;
+    --karte: #ffffff;
+    --text: #1f2937;
+    --leise: #6b7280;
+    --blau: #2f6fdb;
+    --blau-dunkel: #2357b3;
+    --gruen: #2e9e5b;
+    --rot: #e0603a;
+    --gelb: #ffe14d;
+    --gelb-rand: #e6b800;
+    --rand: #e7dfcf;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--hintergrund);
+    color: var(--text);
+    font-family: Verdana, "Trebuchet MS", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    touch-action: manipulation;
+  }
+  button {
+    font-family: inherit; cursor: pointer; border: none;
+    border-radius: 18px; font-size: 1.3rem; font-weight: bold;
+    min-height: 64px; padding: 0 24px;
+    transition: transform .08s ease, background .2s ease;
+  }
+  button:active { transform: scale(.96); }
+  button:disabled { opacity: .35; cursor: default; transform: none; }
+  .ansicht { display: none; min-height: 100%; }
+  .ansicht.aktiv { display: flex; flex-direction: column; }
+
+  /* ---------- Startseite ---------- */
+  #start { align-items: center; padding: 24px 16px 40px; gap: 28px; }
+  h1 { font-size: 2.4rem; margin: 8px 0 0; text-align: center; }
+  h2 { font-size: 1.5rem; margin: 0 0 14px; text-align: center; color: var(--leise); }
+  .block { width: 100%; max-width: 820px; }
+  .textliste { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .textwahl {
+    background: var(--karte); border: 4px solid var(--rand); color: var(--text);
+    text-align: center; padding: 14px 16px 18px; font-size: 1.4rem; display: flex;
+    flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; min-height: 84px;
+  }
+  .textwahl .bild { font-size: 4rem; line-height: 1; display: flex; align-items: center; justify-content: center; width: 100%; height: 140px; }
+  .textwahl .bild svg { width: auto; height: 100%; max-width: 100%; }
+  .textwahl.gewaehlt { border-color: var(--blau); background: #eaf1ff; }
+  .tempoliste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .tempowahl {
+    background: var(--karte); border: 4px solid var(--rand); color: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 16px 8px; min-height: 150px; font-size: 1.4rem;
+  }
+  .tempowahl .bild { font-size: 3.4rem; line-height: 1; }
+  .tempowahl.gewaehlt { border-color: var(--blau); background: #eaf1ff; }
+  #losButton {
+    background: var(--gruen); color: #fff; font-size: 1.7rem;
+    min-height: 84px; width: 100%; max-width: 820px; border-radius: 22px;
+  }
+
+  /* ---------- Leseseite ---------- */
+  #lesen { height: 100%; }
+  .kopf {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 16px; background: var(--karte); border-bottom: 3px solid var(--rand);
+  }
+  .kopf button { background: #eef0f3; color: var(--text); min-height: 56px; padding: 0 18px; }
+  #seitenAnzeige { font-size: 1.25rem; font-weight: bold; color: var(--leise); text-align: center; }
+  #tempoKnopf { font-size: 1.2rem; }
+  .kopfrechts { display: flex; gap: 10px; }
+  #stoppKnopf { font-size: 1.2rem; }
+  #stoppKnopf.aus { opacity: .45; }
+  .schalter {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 16px;
+    min-height: 84px; background: var(--karte); border: 4px solid var(--rand); color: var(--text);
+    font-size: 1.5rem;
+  }
+  .schalter .bild { font-size: 2.4rem; }
+  .schalter .zustand {
+    border-radius: 999px; padding: 6px 18px; font-size: 1.2rem; background: #d1d5db; color: #374151;
+  }
+  .schalter.an { border-color: #e04545; background: #fff0f0; }
+  .schalter.an .zustand { background: #d62828; color: #fff; }
+  #silbenSchalter.an { border-color: var(--blau); background: #eaf1ff; }
+  #silbenSchalter.an .zustand { background: var(--blau); }
+  .punkte { display: flex; gap: 8px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+  .punkt { width: 14px; height: 14px; border-radius: 50%; background: var(--rand); }
+  .punkt.fertig { background: var(--gruen); }
+  .punkt.jetzt { background: var(--blau); }
+  .lesebereich {
+    flex: 1; overflow-y: auto; display: flex; justify-content: center;
+    padding: 24px 16px;
+  }
+  .leseblatt {
+    width: 100%; max-width: 900px; background: var(--karte);
+    border-radius: 24px; border: 3px solid var(--rand);
+    padding: 28px 32px; align-self: flex-start;
+  }
+  #textTitel { font-size: 1.6rem; margin: 0 0 18px; color: var(--blau-dunkel); }
+  #lesetext {
+    font-size: 2rem; line-height: 2.1; letter-spacing: .03em; word-spacing: .18em;
+    margin: 0;
+  }
+  .wort {
+    border-radius: 10px; padding: 2px 4px; margin: 0 -4px;
+    transition: background .12s ease, box-shadow .12s ease;
+    cursor: pointer;
+  }
+  .wort.gelesen { color: #4b5563; }
+  .wort.markiert {
+    background: var(--gelb);
+    box-shadow: 0 0 0 3px var(--gelb-rand);
+    color: #000;
+  }
+  .wort .satzzeichen { transition: color .12s ease; }
+  /* Silbenschrift: Silben im Wechsel blau / rot, jedes Wort beginnt blau */
+  .silbe1 { color: #1d4ed8; }
+  .silbe2 { color: #d0201a; }
+  .wort.gelesen .silbe1, .wort.gelesen .silbe2 { opacity: .75; }
+  #silbenKnopf.aus { opacity: .45; }
+  #stimmeKnopf.aus { opacity: .45; }
+  #stimmeKnopf { font-size: 1.4rem; }
+  #stimmeSchalter.an { border-color: var(--gruen); background: #e3f6ea; }
+  #stimmeSchalter.an .zustand { background: var(--gruen); }
+  #tonHinweis { display: none; background: #fde9e2; border: 3px solid var(--rot); border-radius: 14px;
+    padding: 10px 16px; font-size: 1.2rem; margin: 0 0 14px; }
+  #tonHinweis.sichtbar { display: block; }
+  .ohneTon { display: none; background: #eaf1ff; border: 3px solid #b7cdf3; border-radius: 14px;
+    padding: 10px 16px; font-size: 1.2rem; margin: 12px 0 14px; text-align: center; }
+  .ohneTon.sichtbar { display: block; }
+  .silbenbild { font-weight: bold; }
+  .silbenbild .silbe1, .silbenbild .silbe2 { font-weight: bold; }
+  .wort.markiert.stopp .satzzeichen {
+    color: #d62828; font-weight: bold; font-size: 1.25em; line-height: 1;
+  }
+  .fuss {
+    display: flex; gap: 12px; justify-content: center; align-items: center;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    background: var(--karte); border-top: 3px solid var(--rand);
+  }
+  .fuss button { min-height: 76px; font-size: 1.4rem; }
+  #zurueckButton, #weiterButton { background: #eef0f3; color: var(--text); flex: 1; max-width: 230px; }
+  #nochmalButton { background: #eef0f3; color: var(--text); width: 76px; padding: 0; font-size: 2rem; }
+  #startButton { background: var(--gruen); color: #fff; flex: 1.4; max-width: 300px; }
+  #startButton.pause { background: var(--rot); }
+  #woerterButton { background: #fff7d6; color: var(--text); border: 3px solid #f2c94c; flex: 1; max-width: 230px; }
+  body.wortmodus #woerterButton { display: none; }
+  #weiterButton.bereit { background: var(--blau); color: #fff; animation: wippen 1.2s ease-in-out infinite; }
+  @keyframes wippen { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+  /* ---------- Tempo-Fenster ---------- */
+  /* ---------- Wörter erklären ---------- */
+  .fenster {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20;
+  }
+  .fenster.offen { display: flex; }
+  .fensterbox {
+    background: var(--hintergrund); border-radius: 26px; padding: 26px 24px;
+    width: 100%; max-width: 620px; text-align: center;
+    display: flex; flex-direction: column; gap: 18px; align-items: center;
+  }
+  .fensterbox h2 { color: var(--text); font-size: 1.8rem; margin: 0; }
+  .fensterknoepfe { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .fensterknoepfe button { min-height: 84px; min-width: 200px; font-size: 1.6rem; }
+  #jaButton { background: var(--gruen); color: #fff; }
+  #neinButton { background: var(--blau); color: #fff; }
+  #erklaerWort { font-size: 2.2rem; font-weight: bold; margin: 0; }
+  #erklaerText { font-size: 1.6rem; line-height: 1.5; margin: 0; }
+  #vorlesenButton { background: #eef0f3; color: var(--text); }
+  #erklaerZu { background: var(--gruen); color: #fff; }
+  #wortBanner {
+    display: none; background: #eaf1ff; border: 3px solid var(--blau); border-radius: 16px;
+    padding: 12px 16px; margin: 0 0 16px; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; font-size: 1.3rem; font-weight: bold;
+  }
+  body.wortmodus #wortBanner { display: flex; }
+  #wortBanner button { background: var(--gruen); color: #fff; min-height: 64px; font-size: 1.3rem; }
+  body.wortmodus .wort.erklaert {
+    text-decoration: underline dotted #6b7280; text-decoration-thickness: 3px; text-underline-offset: 8px;
+  }
+  #lehrerListe { text-align: left; font-size: 1.3rem; line-height: 1.7; width: 100%; max-height: 50vh; overflow-y: auto; margin: 0; padding-left: 28px; }
+  #lehrerLeeren { background: var(--rot); color: #fff; }
+  #lehrerZu { background: #eef0f3; color: var(--text); }
+  #lehrerHinweis { font-size: 1.1rem; color: var(--leise); margin: 0; }
+
+  #tempoFenster {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  #tempoFenster.offen { display: flex; }
+  .fensterinhalt {
+    background: var(--hintergrund); border-radius: 26px; padding: 24px;
+    width: 100%; max-width: 700px;
+  }
+
+  /* ---------- Rückmeldung ---------- */
+  #rueckmeldung { align-items: center; justify-content: center; padding: 24px 16px; gap: 24px; text-align: center; }
+  .rueckliste { display: grid; gap: 16px; width: 100%; max-width: 640px; }
+  .rueckknopf {
+    display: flex; align-items: center; gap: 20px; min-height: 100px;
+    font-size: 1.6rem; color: var(--text); background: var(--karte);
+    border: 4px solid var(--rand); text-align: left; padding: 0 24px;
+  }
+  .rueckknopf .bild { font-size: 3rem; }
+  .rueckknopf.gut { border-color: #9fd8b5; }
+  .rueckknopf.schnell { border-color: #f3b9a6; }
+  .rueckknopf.langsam { border-color: #b7cdf3; }
+  #antwort { display: none; flex-direction: column; align-items: center; gap: 22px; max-width: 640px; }
+  #antwort.sichtbar { display: flex; }
+  #antwortBild { font-size: 5rem; line-height: 1; }
+  #antwortText { font-size: 1.7rem; line-height: 1.5; margin: 0; }
+  .antwortknoepfe { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .antwortknoepfe button { min-height: 76px; font-size: 1.4rem; }
+  #nochmalLesen { background: var(--gruen); color: #fff; }
+  #zurStartseite { background: #eef0f3; color: var(--text); }
+
+  /* ---------- Aufgabe ---------- */
+  #aufgabe { align-items: center; padding: 20px 16px 32px; gap: 18px; }
+  .aufgabenkopf { width: 100%; max-width: 820px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .aufgabenkopf button { background: #eef0f3; color: var(--text); min-height: 60px; font-size: 1.2rem; }
+  #aufgabeNummer { font-size: 1.2rem; font-weight: bold; color: var(--leise); }
+  #aufgabeArt { font-size: 1.2rem; font-weight: bold; color: var(--blau-dunkel); margin: 0; text-align: center; }
+  #aufgabeFrage { font-size: 1.9rem; line-height: 1.4; margin: 0; text-align: center; max-width: 820px; }
+  .hinweis {
+    background: #fff6cc; border: 3px solid var(--gelb-rand); border-radius: 16px;
+    padding: 10px 18px; font-size: 1.2rem; font-weight: bold; text-align: center;
+  }
+  .antwortliste { display: grid; gap: 14px; width: 100%; max-width: 820px; }
+  .antwortwahl {
+    display: flex; align-items: center; gap: 18px; min-height: 88px; text-align: left;
+    background: var(--karte); border: 4px solid var(--rand); color: var(--text);
+    font-size: 1.5rem; font-weight: normal; padding: 12px 20px;
+  }
+  .kaestchen {
+    flex: none; width: 46px; height: 46px; border-radius: 12px; border: 4px solid #9ca3af;
+    display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: bold;
+    background: #fff;
+  }
+  .antwortwahl.gewaehlt { border-color: var(--blau); background: #eaf1ff; }
+  .antwortwahl.gewaehlt .kaestchen { border-color: var(--blau); background: var(--blau); color: #fff; }
+  .antwortwahl.richtig { border-color: var(--gruen); background: #e3f6ea; }
+  .antwortwahl.richtig .kaestchen { border-color: var(--gruen); background: var(--gruen); color: #fff; }
+  .antwortwahl.falsch { border-color: var(--rot); background: #fde9e2; }
+  .antwortwahl.falsch .kaestchen { border-color: var(--rot); background: var(--rot); color: #fff; }
+  .antwortwahl.fehlt { border-style: dashed; }
+  #aufgabeMeldung { font-size: 1.6rem; font-weight: bold; text-align: center; min-height: 2rem; margin: 0; max-width: 820px; }
+  .aufgabenknoepfe { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .aufgabenknoepfe button { min-height: 80px; font-size: 1.5rem; min-width: 220px; }
+  #pruefenButton { background: var(--blau); color: #fff; }
+  #nochmalVersuchen { background: #eef0f3; color: var(--text); }
+  #aufgabeWeiter { background: var(--gruen); color: #fff; }
+
+  @media (max-width: 600px) {
+    #aufgabeFrage { font-size: 1.4rem; }
+    .antwortwahl { font-size: 1.15rem; min-height: 72px; }
+    h1 { font-size: 1.9rem; }
+    .tempowahl { min-height: 120px; font-size: 1.1rem; }
+    .tempowahl .bild { font-size: 2.6rem; }
+    #lesetext { font-size: 1.5rem; }
+    .leseblatt { padding: 20px 18px; }
+    .fuss button { font-size: 1.1rem; padding: 0 12px; }
+    #woerterButton { flex: 0 0 64px; font-size: 1.6rem; padding: 0; }
+    #woerterButton .lang { display: none; }
+    #seitenAnzeige { font-size: 1rem; }
+    .kopf button { padding: 0 12px; font-size: 1rem; }
+    .kopfrechts { gap: 6px; }
+  }
+  @media (min-width: 1200px) {
+    #lesetext { font-size: 2.4rem; }
+    .leseblatt { max-width: 1100px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= STARTSEITE ================= -->
+<section id="start" class="ansicht aktiv">
+  <h1 id="logo">📖 Lese-Tempo</h1>
+
+  <div class="block">
+    <h2>1. Dein Text</h2>
+    <div id="textliste" class="textliste"></div>
+  </div>
+
+  <div class="block">
+    <h2>2. Wähle dein Tempo</h2>
+    <div id="tempoliste" class="tempoliste"></div>
+  </div>
+
+  <div class="block">
+    <h2>3. Stopp am Punkt?</h2>
+    <button id="stoppSchalter" class="schalter"><span class="bild">🛑</span>Stopp am Punkt <span class="zustand">AUS</span></button>
+  </div>
+
+  <div class="block">
+    <h2>4. Silben in Farbe?</h2>
+    <button id="silbenSchalter" class="schalter"><span class="bild silbenbild"><span class="silbe1">Sil</span><span class="silbe2">ben</span></span> Silbenschrift <span class="zustand">AUS</span></button>
+  </div>
+
+  <div class="block" id="stimmeBlock">
+    <h2>5. Mit Vorlese-Stimme?</h2>
+    <button id="stimmeSchalter" class="schalter"><span class="bild">🎧</span>Mit Stimme mitlesen <span class="zustand">AUS</span></button>
+    <p id="ohneTonStart" class="ohneTon"></p>
+  </div>
+
+  <div class="block">
+    <h2>6. Fragen zwischendurch?</h2>
+    <button id="fragenSchalter" class="schalter"><span class="bild">✏️</span>Aufgaben nach jedem Abschnitt <span class="zustand">AN</span></button>
+  </div>
+
+  <button id="losButton">Los geht's! ▶</button>
+</section>
+
+<!-- ================= LESESEITE ================= -->
+<section id="lesen" class="ansicht">
+  <div class="kopf">
+    <button id="homeButton" aria-label="Zur Startseite">🏠</button>
+    <div>
+      <div id="seitenAnzeige">Seite 1 von 1</div>
+      <div id="punkte" class="punkte"></div>
+    </div>
+    <div class="kopfrechts">
+      <button id="stimmeKnopf" aria-label="Vorlese-Stimme an oder aus">🎧</button>
+      <button id="stoppKnopf" aria-label="Stopp am Punkt an oder aus">🛑 aus</button>
+      <button id="silbenKnopf" class="silbenbild" aria-label="Silbenschrift an oder aus"><span class="silbe1">Sil</span><span class="silbe2">ben</span></button>
+      <button id="tempoKnopf" aria-label="Tempo ändern">🐢</button>
+    </div>
+  </div>
+
+  <div class="lesebereich">
+    <div class="leseblatt">
+      <p id="tonHinweis"></p>
+      <p id="ohneTonLesen" class="ohneTon"></p>
+      <div id="wortBanner"><span>🔍 Tippe auf ein Wort, das du nicht verstehst.</span><button id="wortFertig">✔ Alles klar, weiter</button></div>
+      <h3 id="textTitel"></h3>
+      <p id="lesetext"></p>
+    </div>
+  </div>
+
+  <div class="fuss">
+    <button id="zurueckButton">◀ Zurück</button>
+    <button id="nochmalButton" aria-label="Seite von vorne">↺</button>
+    <button id="startButton">▶ Start</button>
+    <button id="woerterButton" aria-label="Unbekannte Wörter klären"><span>🔍</span><span class="lang"> Wörter klären</span></button>
+    <button id="weiterButton">Weiter ▶</button>
+  </div>
+</section>
+
+<!-- ================= AUFGABE ================= -->
+<section id="aufgabe" class="ansicht">
+  <div class="aufgabenkopf">
+    <button id="zumText">◀ Text ansehen</button>
+    <div id="aufgabeNummer">Aufgabe 1</div>
+  </div>
+  <p id="aufgabeArt"></p>
+  <p id="aufgabeFrage"></p>
+  <div class="hinweis" id="aufgabeAnzahl">☝️ Eine oder mehrere Antworten sind richtig.</div>
+  <div id="antwortliste" class="antwortliste"></div>
+  <p id="aufgabeMeldung"></p>
+  <div class="aufgabenknoepfe">
+    <button id="pruefenButton">✔ Prüfen</button>
+    <button id="nochmalVersuchen">↺ Nochmal versuchen</button>
+    <button id="aufgabeWeiter">Weiter ▶</button>
+  </div>
+</section>
+
+<!-- ================= WÖRTER VERSTANDEN? ================= -->
+<div id="verstandenFenster" class="fenster">
+  <div class="fensterbox">
+    <h2>Hast du alle Wörter verstanden?</h2>
+    <div class="fensterknoepfe">
+      <button id="jaButton">👍 Ja</button>
+      <button id="neinButton">🔍 Nein</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= WORT-ERKLÄRUNG ================= -->
+<div id="erklaerFenster" class="fenster">
+  <div class="fensterbox">
+    <p id="erklaerWort"></p>
+    <p id="erklaerText"></p>
+    <div class="fensterknoepfe">
+      <button id="vorlesenButton">🔊 Vorlesen</button>
+      <button id="erklaerZu">✔ Okay</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= LEHRER-ANSICHT (langes Drücken auf die Überschrift) ================= -->
+<div id="lehrerFenster" class="fenster">
+  <div class="fensterbox">
+    <h2>Wörter ohne Erklärung</h2>
+    <p id="lehrerHinweis">Diese Wörter haben Kinder angetippt. Gespeichert nur auf diesem Gerät, ohne Namen.</p>
+    <ol id="lehrerListe"></ol>
+    <div class="fensterknoepfe">
+      <button id="lehrerLeeren">🗑 Liste leeren</button>
+      <button id="lehrerZu">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TEMPO-FENSTER ================= -->
+<div id="tempoFenster">
+  <div class="fensterinhalt">
+    <h2>Wähle dein Tempo</h2>
+    <div id="tempoliste2" class="tempoliste"></div>
+  </div>
+</div>
+
+<!-- ================= RÜCKMELDUNG ================= -->
+<section id="rueckmeldung" class="ansicht">
+  <div id="frage" style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%">
+    <h1>Geschafft! 🎉</h1>
+    <h2 style="color:var(--text);font-size:1.7rem">Wie war das Tempo für dich?</h2>
+    <div class="rueckliste">
+      <button class="rueckknopf gut" data-antwort="gut"><span class="bild">😊</span>Hat gut geklappt</button>
+      <button class="rueckknopf schnell" data-antwort="schnell"><span class="bild">😵‍💫</span>War zu schnell</button>
+      <button class="rueckknopf langsam" data-antwort="langsam"><span class="bild">😴</span>War zu langsam</button>
+    </div>
+  </div>
+  <div id="antwort">
+    <div id="antwortBild"></div>
+    <p id="antwortText"></p>
+    <div class="antwortknoepfe">
+      <button id="nochmalLesen">↺ Nochmal lesen</button>
+      <button id="zurStartseite">🏠 Startseite</button>
+    </div>
+  </div>
+</section>
+
+<script>
+/* =====================================================================
+   LESETEXTE
+   Einen neuen Text ergänzen: einfach einen weiteren Block { ... } in die
+   Liste kopieren. Jeder Eintrag in "seiten" ist eine Seite in der App.
+   Eine Seite hat ihren Text und (wenn gewünscht) eine Aufgabe:
+     art: "ueberschrift" oder "frage"
+     antworten: genau 4, bei jeder steht richtig: true oder false
+     (eine oder mehrere dürfen richtig sein)
+   Eine Seite ohne Aufgabe: einfach nur { text: "..." }
+   ===================================================================== */
+const TEXTE = [
+  {
+    id: "erkaeltung",
+    titel: "Warum bekommen wir eine Erkältung?",
+    bild: "<svg viewBox=\"0 0 200 150\" aria-hidden=\"true\"><path d=\"M58 64 Q58 22 100 22 Q142 22 142 64 Q134 44 100 42 Q66 44 58 64 Z\" fill=\"#7a4a24\"/><circle cx=\"100\" cy=\"72\" r=\"40\" fill=\"#ffd9b3\"/><path d=\"M60 66 Q62 30 100 30 Q138 30 140 66 Q128 46 100 46 Q72 46 60 66 Z\" fill=\"#7a4a24\"/><path d=\"M78 64 Q85 70 92 64\" stroke=\"#4a3020\" stroke-width=\"3.5\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M108 64 Q115 70 122 64\" stroke=\"#4a3020\" stroke-width=\"3.5\" fill=\"none\" stroke-linecap=\"round\"/><ellipse cx=\"78\" cy=\"84\" rx=\"8\" ry=\"5\" fill=\"#ff9e9e\" opacity=\".7\"/><ellipse cx=\"122\" cy=\"84\" rx=\"8\" ry=\"5\" fill=\"#ff9e9e\" opacity=\".7\"/><circle cx=\"100\" cy=\"80\" r=\"8\" fill=\"#e8504a\"/><path d=\"M90 98 Q100 92 110 98\" stroke=\"#a0442c\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M106 97 L150 86\" stroke=\"#9aa5b1\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M106 97 L150 86\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"151\" cy=\"86\" r=\"4.5\" fill=\"#e63946\"/><path d=\"M62 108 Q100 124 138 108 L144 126 Q100 144 56 126 Z\" fill=\"#2a9d8f\"/><path d=\"M76 116 L72 132 M92 120 L90 137 M108 120 L110 137 M124 116 L128 132\" stroke=\"#e9f5f3\" stroke-width=\"5\"/><path d=\"M128 122 l10 26 h-16 z\" fill=\"#2a9d8f\"/><path d=\"M26 92 Q20 72 40 70 Q60 74 54 96 Q40 104 26 92 Z\" fill=\"#ffffff\" stroke=\"#b8c4d0\" stroke-width=\"2.5\"/><path d=\"M34 80 Q40 76 46 82\" stroke=\"#d6dee6\" stroke-width=\"2\" fill=\"none\"/><rect x=\"158\" y=\"112\" width=\"26\" height=\"28\" rx=\"5\" fill=\"#f4a261\"/><path d=\"M184 118 Q194 120 192 128 Q190 134 184 133\" stroke=\"#f4a261\" stroke-width=\"4\" fill=\"none\"/><path d=\"M164 104 Q160 98 165 92 Q170 86 166 80 M176 104 Q172 98 177 92 Q182 86 178 80\" stroke=\"#9fb3c8\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\"/></svg>",
+    // Vorlese-Aufnahmen: Profi = Gepard (Hase etwas langsamer), langsam = Schildkröte
+    // zeiten: für jede Seite, für jedes Wort [Start, Ende] in Sekunden
+    stimme: {
+      langsam: {
+        datei: "erkaeltung-langsam.mp3",
+        zeiten: [
+          [[9.12, 9.49], [9.8, 10.98], [11.29, 11.92], [12.88, 13.41], [13.82, 14.21], [14.85, 15.5], [16.31, 16.63], [16.93, 17.51], [17.72, 18.21], [19.15, 19.69], [20.06, 20.81], [21.32, 22.18], [23.17, 23.59], [23.87, 24.43], [25.22, 25.57], [26.06, 27.45], [28.2, 29.0], [29.54, 30.95], [32.14, 33.65], [34.25, 34.99], [35.3, 36.36], [37.16, 38.78], [39.44, 40.17], [40.56, 41.76], [42.34, 43.02], [43.59, 44.39], [45.75, 46.01], [46.95, 47.53], [48.05, 48.37], [48.93, 49.11], [49.92, 51.27], [51.88, 52.73], [53.37, 53.73], [54.32, 54.71], [55.3, 56.03], [56.71, 57.7], [58.74, 59.53], [60.16, 60.64], [61.12, 61.78], [62.07, 63.4], [63.93, 64.47], [65.0, 65.72], [66.3, 67.05], [67.28, 68.05], [68.65, 70.28], [71.0, 71.39], [71.87, 72.18], [72.39, 72.92], [73.6, 74.05], [74.48, 75.37], [75.77, 76.2], [77.41, 77.78], [78.11, 79.0], [79.32, 80.27], [80.9, 81.4], [81.7, 82.16], [82.61, 83.61], [84.23, 84.85], [85.78, 86.2], [86.68, 87.14], [87.63, 88.41], [88.89, 89.52], [90.16, 90.54], [91.09, 91.52], [92.11, 92.71]],
+          [[94.52, 95.16], [95.45, 96.62], [97.17, 98.2], [98.94, 99.35], [99.66, 100.55], [101.48, 102.07], [102.3, 102.91], [103.39, 104.7], [105.23, 107.89], [108.6, 108.95], [109.36, 109.96], [110.47, 110.97], [111.24, 112.53], [113.09, 113.83], [114.32, 114.92], [115.36, 116.23], [116.86, 117.22], [118.59, 120.23], [120.46, 121.46], [122.2, 123.62], [124.03, 124.69], [125.31, 125.87], [126.29, 127.37], [128.06, 129.12], [129.7, 130.41], [130.68, 131.69], [132.34, 132.69], [133.27, 133.62], [134.12, 134.31], [135.69, 136.3], [136.45, 137.06], [137.53, 138.33], [138.64, 139.13], [139.79, 141.19], [142.04, 142.59], [143.21, 143.56], [144.15, 144.33], [145.12, 146.1], [147.26, 148.16], [148.76, 149.41], [149.74, 150.16], [150.82, 151.22], [151.94, 152.22], [152.78, 153.63], [154.24, 155.0], [155.42, 157.0], [157.53, 158.63], [159.59, 160.16], [160.54, 160.91], [161.43, 162.16], [162.5, 163.56], [164.26, 165.44], [165.93, 166.95], [167.58, 167.99], [168.45, 168.87], [169.32, 170.04], [171.32, 171.84], [172.25, 172.55], [173.1, 173.56], [173.96, 174.38], [175.07, 175.58], [175.93, 177.0], [177.66, 178.16], [178.58, 179.25], [180.34, 180.97], [181.19, 181.93], [182.59, 182.89], [183.31, 184.31], [185.08, 185.93], [186.58, 187.32], [187.62, 188.3], [189.37, 189.82], [190.45, 191.3], [191.83, 192.68], [193.28, 194.03]],
+          [[195.42, 195.84], [196.2, 196.87], [197.44, 198.77], [199.45, 199.91], [200.59, 201.07], [201.45, 202.12], [202.63, 203.3], [204.46, 205.16], [205.73, 206.81], [207.18, 207.56], [207.77, 208.83], [209.43, 209.84], [210.3, 211.09], [211.82, 212.11], [212.57, 213.66], [214.22, 215.37], [215.7, 216.05], [217.21, 217.93], [218.53, 219.01], [219.54, 219.87], [220.55, 220.96], [221.47, 222.04], [223.3, 224.2], [224.65, 225.51], [225.66, 226.25], [227.3, 228.18], [228.58, 229.52], [230.27, 231.51], [232.31, 233.21], [233.64, 234.79], [235.7, 236.42], [236.86, 237.77], [238.31, 238.8], [239.45, 241.63], [242.25, 242.67], [243.3, 244.03], [244.6, 245.42], [245.88, 246.51]],
+          [[247.93, 249.3], [250.04, 250.32], [250.81, 251.26], [251.67, 252.15], [252.53, 253.33], [253.79, 255.15], [256.27, 256.58], [257.13, 257.79], [258.42, 258.81], [259.17, 260.14], [260.81, 261.75], [262.0, 262.66], [263.3, 264.14], [264.68, 265.74], [266.14, 266.39], [267.81, 268.3], [268.91, 270.0], [270.44, 271.11], [271.29, 272.35], [272.84, 273.72], [274.31, 275.18], [275.57, 276.39], [276.84, 277.43], [278.14, 279.33], [280.06, 280.44], [280.91, 282.67], [283.17, 283.95], [285.34, 285.79], [286.45, 287.08], [287.41, 287.85], [288.5, 289.48], [290.09, 290.45], [290.95, 292.31], [293.54, 294.92], [295.41, 296.08], [296.49, 296.92], [297.13, 297.77], [298.03, 299.2], [299.74, 301.1], [301.7, 302.52], [303.09, 303.83], [304.36, 305.16], [306.53, 306.92], [307.44, 308.62], [308.86, 309.56], [310.37, 310.7], [311.02, 311.79], [312.53, 313.52], [314.37, 314.86], [315.5, 315.83], [316.1, 317.86], [318.44, 318.72], [319.23, 320.2], [320.75, 321.08], [321.61, 322.24], [322.82, 324.2], [325.38, 326.05], [326.28, 327.08], [327.62, 328.22], [328.81, 329.23], [329.47, 331.11], [331.86, 332.19], [332.75, 333.33], [334.18, 334.83], [335.13, 335.79], [336.36, 339.17], [339.69, 340.9]],
+          [[342.44, 344.06], [344.63, 345.58], [345.73, 346.12], [346.58, 347.8], [348.36, 348.89], [349.39, 349.69], [350.23, 350.8], [351.3, 352.97], [353.81, 354.15], [354.52, 355.19], [355.7, 355.98], [356.52, 357.02], [358.39, 359.49], [360.04, 360.61], [360.94, 361.57], [362.31, 363.38], [363.76, 364.43], [364.98, 365.44], [366.06, 368.18], [368.55, 369.25], [370.22, 371.29], [371.57, 373.24], [373.92, 374.22], [374.42, 375.43], [376.11, 376.49], [376.95, 377.62], [377.97, 378.25], [379.72, 380.63], [381.18, 381.53], [381.96, 382.77], [383.33, 383.6], [383.99, 384.52], [384.59, 385.22], [386.17, 386.68], [387.22, 388.28], [388.68, 390.07], [390.62, 391.11], [391.77, 392.09], [392.38, 393.01], [393.54, 394.91], [395.85, 397.42], [397.94, 398.2], [398.59, 399.65], [400.19, 400.82], [401.09, 402.09], [402.59, 403.32], [403.74, 404.08], [404.4, 405.5], [405.84, 406.67], [407.66, 407.9], [408.39, 409.33], [410.0, 410.25], [410.66, 412.58], [413.02, 413.38], [414.54, 414.99], [415.15, 415.62], [415.82, 416.8], [417.27, 417.61], [418.32, 418.98], [419.31, 419.48], [419.94, 420.61], [421.19, 421.59], [422.05, 423.42], [423.94, 424.13], [424.7, 425.12], [425.52, 426.36], [426.87, 427.92], [428.8, 429.1], [429.29, 429.77], [430.06, 430.96], [431.5, 431.91], [432.53, 432.92], [433.2, 433.93], [434.62, 435.1], [435.69, 436.18], [436.66, 437.27], [437.89, 438.39], [438.99, 439.23]]
+        ]
+      },
+      datei: "erkaeltung-profi.mp3",
+      zeiten: [
+            [[5.61, 5.92], [5.92, 6.36], [6.36, 6.8], [7.47, 8.05], [8.05, 8.25], [8.34, 8.84], [9.47, 9.77], [9.96, 10.38], [10.38, 10.48], [10.75, 11.24], [11.24, 11.57], [11.57, 12.29], [13.22, 13.6], [13.74, 13.96], [13.96, 14.25], [14.39, 15.21], [15.3, 15.98], [16.01, 16.68], [17.64, 18.39], [18.77, 19.56], [19.69, 20.03], [20.33, 21.45], [21.84, 22.18], [22.28, 22.73], [22.89, 23.6], [23.61, 24.27], [25.01, 25.19], [25.87, 26.26], [26.47, 26.8], [26.91, 27.17], [27.34, 28.12], [28.26, 28.84], [29.39, 29.57], [29.74, 30.0], [30.18, 30.67], [31.11, 31.73], [32.78, 33.22], [33.22, 33.42], [33.54, 33.85], [34.02, 34.82], [34.88, 35.14], [35.46, 36.01], [36.07, 36.78], [36.78, 37.2], [37.29, 38.27], [38.67, 38.89], [38.96, 39.13], [39.27, 39.47], [39.66, 39.89], [39.89, 40.27], [40.39, 40.71], [41.49, 41.67], [41.78, 42.08], [42.2, 42.89], [43.29, 43.63], [43.63, 43.91], [44.1, 44.86], [45.07, 45.49], [46.16, 46.34], [46.44, 46.5], [46.5, 47.18], [47.24, 47.68], [48.12, 48.44], [48.69, 48.98], [49.3, 49.67]],
+            [[51.43, 52.14], [52.26, 53.22], [53.54, 54.42], [54.65, 54.91], [54.98, 55.79], [56.55, 56.94], [57.04, 57.37], [57.4, 58.17], [58.25, 59.6], [60.06, 60.3], [60.3, 60.86], [61.0, 61.07], [61.07, 61.66], [61.8, 62.38], [62.74, 63.1], [63.4, 63.88], [64.0, 64.18], [65.1, 65.87], [65.87, 66.58], [67.02, 67.89], [67.89, 68.11], [68.19, 68.5], [68.58, 69.2], [69.59, 70.23], [70.62, 70.98], [70.98, 71.62], [71.99, 72.22], [72.22, 72.44], [72.44, 72.54], [73.66, 74.13], [74.22, 74.44], [74.44, 74.77], [75.13, 75.52], [75.59, 76.29], [76.85, 77.22], [77.3, 77.45], [77.45, 77.66], [77.73, 78.33], [79.27, 79.79], [80.16, 80.74], [80.87, 81.17], [81.17, 81.27], [81.66, 81.8], [81.98, 82.26], [82.36, 82.52], [82.85, 83.87], [83.93, 84.6], [85.46, 85.81], [85.84, 86.0], [86.16, 86.63], [86.66, 87.24], [87.88, 88.47], [88.52, 89.34], [89.89, 90.19], [90.48, 90.79], [90.93, 91.48], [92.78, 93.08], [93.14, 93.24], [93.33, 93.75], [93.84, 94.26], [94.29, 94.61], [94.66, 95.35], [95.55, 95.88], [95.97, 96.33], [97.12, 97.99], [98.09, 98.26], [98.47, 98.98], [98.98, 99.32], [99.79, 100.58], [100.78, 101.07], [101.07, 101.51], [102.07, 102.38], [102.67, 103.22], [103.46, 104.07], [104.26, 104.78]],
+            [[106.06, 106.34], [106.5, 107.05], [107.27, 108.38], [108.94, 109.29], [109.76, 110.07], [110.21, 110.61], [110.83, 111.36], [112.48, 113.09], [113.15, 113.67], [113.74, 114.02], [114.06, 114.96], [115.28, 115.8], [116.04, 116.74], [117.2, 117.59], [117.72, 118.39], [118.47, 119.33], [119.39, 119.68], [120.54, 121.12], [121.38, 121.77], [121.94, 122.24], [122.44, 122.6], [122.6, 123.12], [124.22, 124.59], [124.59, 125.3], [125.3, 125.64], [126.18, 126.82], [126.99, 127.73], [128.17, 129.09], [129.43, 130.16], [130.19, 131.09], [131.88, 132.58], [132.9, 133.47], [133.68, 134.04], [134.32, 136.0], [136.44, 136.77], [136.94, 137.41], [137.61, 138.18], [138.38, 138.9]],
+            [[140.25, 141.36], [141.6, 141.91], [142.18, 142.5], [142.66, 142.93], [142.93, 143.47], [143.47, 144.33], [145.21, 145.46], [145.65, 146.16], [146.4, 146.61], [146.79, 147.47], [147.92, 148.61], [148.61, 148.96], [149.07, 149.51], [149.56, 150.0], [150.03, 150.46], [151.53, 151.86], [152.33, 152.97], [153.12, 153.81], [153.83, 154.21], [154.58, 155.12], [155.27, 156.03], [156.03, 156.47], [156.55, 157.07], [157.36, 158.16], [158.62, 158.91], [159.03, 159.99], [159.99, 160.55], [161.48, 161.76], [162.3, 162.72], [162.83, 163.15], [163.35, 164.1], [164.6, 164.89], [165.17, 165.97], [167.43, 168.19], [168.62, 168.99], [169.16, 169.43], [169.52, 169.76], [169.98, 170.76], [170.76, 171.5], [171.91, 172.45], [172.58, 173.19], [173.34, 174.01], [174.96, 175.16], [175.38, 176.06], [176.09, 176.37], [176.74, 177.16], [177.41, 178.02], [178.08, 178.69], [179.38, 179.89], [180.02, 180.22], [180.4, 181.64], [182.09, 182.31], [182.47, 183.24], [183.38, 183.53], [183.74, 184.18], [184.4, 185.27], [186.31, 186.71], [186.71, 187.33], [187.33, 187.62], [187.69, 187.93], [187.97, 188.73], [188.89, 189.21], [189.33, 189.62], [190.25, 190.69], [190.7, 191.03], [191.4, 192.96], [193.13, 193.87]],
+            [[195.31, 196.49], [196.85, 197.17], [197.2, 197.58], [197.83, 198.61], [198.96, 199.42], [199.48, 199.71], [199.72, 199.96], [199.96, 201.02], [201.39, 201.53], [201.62, 202.2], [202.6, 202.85], [203.15, 203.6], [204.69, 205.34], [205.49, 205.79], [205.82, 206.18], [206.49, 207.2], [207.28, 207.84], [208.31, 208.51], [208.73, 209.85], [209.88, 210.33], [211.1, 211.45], [211.53, 212.79], [213.3, 213.51], [213.66, 214.32], [214.64, 214.82], [215.12, 215.58], [215.81, 215.96], [216.94, 217.69], [217.71, 217.87], [218.02, 218.71], [219.08, 219.27], [219.43, 219.9], [219.93, 220.47], [221.12, 221.54], [221.79, 222.42], [222.59, 223.51], [223.91, 224.32], [224.61, 224.88], [224.91, 225.09], [225.09, 225.85], [226.71, 227.78], [228.0, 228.15], [228.34, 229.02], [229.13, 229.48], [229.57, 230.2], [230.7, 231.42], [231.51, 231.77], [231.88, 232.87], [232.87, 233.03], [233.79, 234.11], [234.18, 234.87], [235.47, 235.7], [235.86, 237.15], [237.49, 237.79], [238.79, 239.17], [239.17, 239.52], [239.63, 240.04], [240.16, 240.43], [240.87, 241.4], [241.48, 241.69], [241.76, 242.25], [242.72, 242.95], [243.23, 244.17], [244.39, 244.67], [244.86, 245.01], [245.03, 245.78], [245.94, 246.65], [247.53, 247.67], [247.67, 247.96], [248.13, 248.65], [249.01, 249.21], [249.27, 249.51], [249.63, 249.79], [249.95, 250.33], [250.74, 251.19], [251.53, 252.02], [252.33, 252.68], [252.88, 253.06]]
+          ]
+    },
+    // Wörter-Erklärungen: formen = so steht das Wort im Text, text = kurze Erklärung
+    erklaerungen: [
+      {"formen": ["Anzeichen"], "text": "Anzeichen sind Zeichen dafür, dass etwas los ist. Zum Beispiel: Die Nase läuft."},
+      {"formen": ["kratzt"], "text": "Der Hals kratzt. Das heißt: Er fühlt sich rau an und tut ein bisschen weh."},
+      {"formen": ["niesen", "Niesen", "Niese"], "text": "Beim Niesen kommt die Luft ganz plötzlich aus Nase und Mund: Hatschi!"},
+      {"formen": ["Husten", "huste"], "text": "Beim Husten stößt du die Luft laut aus dem Hals."},
+      {"formen": ["Kopfschmerzen"], "text": "Kopfschmerzen heißt: Der Kopf tut weh."},
+      {"formen": ["Fieber"], "text": "Bei Fieber ist dein Körper wärmer als sonst. Das zeigt, dass du krank bist."},
+      {"formen": ["zusätzlich"], "text": "Zusätzlich heißt: noch dazu."},
+      {"formen": ["Energie"], "text": "Energie ist Kraft. Wenig Energie heißt: Du bist schlapp."},
+      {"formen": ["ausgestanden"], "text": "Ausgestanden heißt: Es ist vorbei."},
+      {"formen": ["dagegen"], "text": "Dagegen heißt hier: aber, anders als das andere."},
+      {"formen": ["hartnäckig"], "text": "Hartnäckig heißt: Es geht lange nicht weg."},
+      {"formen": ["vergeht"], "text": "Vergehen heißt: aufhören, weggehen."},
+      {"formen": ["entsteht"], "text": "Eine Erkältung entsteht durch Viren. Das heißt: Viren machen die Erkältung."},
+      {"formen": ["Viren", "Erkältungsviren"], "text": "Viren sind winzig klein. Man kann sie nicht sehen. Sie können krank machen."},
+      {"formen": ["winzige"], "text": "Winzig heißt: sehr, sehr klein."},
+      {"formen": ["Krankheitserreger"], "text": "Krankheitserreger sind winzige Dinge, die krank machen. Viren sind Krankheitserreger."},
+      {"formen": ["bloßem"], "text": "Mit bloßem Auge heißt: nur mit den Augen, ohne Lupe."},
+      {"formen": ["Erkältete", "erkältet"], "text": "Erkältet sein heißt: eine Erkältung haben."},
+      {"formen": ["verteilen"], "text": "Verteilen heißt: überall hinbringen."},
+      {"formen": ["einatmest"], "text": "Einatmen heißt: Luft durch Nase oder Mund in den Körper holen."},
+      {"formen": ["anstecken"], "text": "Sich anstecken heißt: Man bekommt die Krankheit von einem anderen Menschen."},
+      {"formen": ["Gegenständen"], "text": "Gegenstände sind Dinge, zum Beispiel ein Stift oder eine Türklinke."},
+      {"formen": ["befinden"], "text": "Sich befinden heißt: irgendwo sein."},
+      {"formen": ["haften"], "text": "Haften heißt: kleben bleiben."},
+      {"formen": ["gelangen"], "text": "Gelangen heißt: irgendwo hinkommen."},
+      {"formen": ["Erkrankung"], "text": "Eine Erkrankung ist eine Krankheit."},
+      {"formen": ["auslösen"], "text": "Auslösen heißt hier: die Krankheit anfangen lassen."},
+      {"formen": ["verursacht"], "text": "Verursachen heißt: schuld daran sein, dass etwas passiert."},
+      {"formen": ["Jahreszeit"], "text": "Es gibt vier Jahreszeiten: Frühling, Sommer, Herbst und Winter."},
+      {"formen": ["treten"], "text": "Erkältungen treten auf. Das heißt: Es gibt sie, sie kommen vor."},
+      {"formen": ["häufiger"], "text": "Häufiger heißt: öfter."},
+      {"formen": ["verbringen"], "text": "Zeit verbringen heißt: eine Zeit lang irgendwo sein."},
+      {"formen": ["geschlossenen"], "text": "Geschlossene Räume sind Zimmer, in denen Fenster und Türen zu sind."},
+      {"formen": ["verbreiten"], "text": "Sich verbreiten heißt: zu immer mehr Menschen kommen."},
+      {"formen": ["Monaten"], "text": "Ein Jahr hat 12 Monate, zum Beispiel Januar oder Dezember."},
+      {"formen": ["geheizt"], "text": "Heizen heißt: das Zimmer mit der Heizung warm machen."},
+      {"formen": ["trockene"], "text": "Trocken heißt: nicht nass, ohne Wasser."},
+      {"formen": ["Schleimhäute"], "text": "Schleimhäute sind die weiche, feuchte Haut innen in Nase, Mund und Hals."},
+      {"formen": ["austrocknen"], "text": "Austrocknen heißt: ganz trocken werden."},
+      {"formen": ["feucht"], "text": "Feucht heißt: ein bisschen nass."},
+      {"formen": ["abfangen"], "text": "Abfangen heißt: festhalten, damit es nicht weiterkommt."},
+      {"formen": ["vermeiden"], "text": "Vermeiden heißt: dafür sorgen, dass etwas nicht passiert."},
+      {"formen": ["regelmäßig"], "text": "Regelmäßig heißt: immer wieder, oft."},
+      {"formen": ["ungewaschenen"], "text": "Ungewaschen heißt: nicht gewaschen."},
+      {"formen": ["Lüfte"], "text": "Lüften heißt: das Fenster aufmachen, damit frische Luft hereinkommt."},
+      {"formen": ["Armbeuge"], "text": "Die Armbeuge ist die Innenseite vom Ellenbogen. Dort knickt dein Arm."},
+      {"formen": ["benutzte"], "text": "Benutzt heißt: schon gebraucht."},
+      {"formen": ["Mülleimer"], "text": "In den Mülleimer wirfst du Abfall."},
+      {"formen": ["Unterstütze"], "text": "Unterstützen heißt: helfen."},
+      {"formen": ["Abwehr"], "text": "Die Abwehr ist wie eine Polizei in deinem Körper. Sie kämpft gegen Krankheitserreger."},
+      {"formen": ["genügend"], "text": "Genügend heißt: genug."},
+      {"formen": ["abwechslungsreich"], "text": "Abwechslungsreich essen heißt: viele verschiedene Sachen essen, zum Beispiel Obst, Gemüse und Brot."},
+      {"formen": ["ruhe"], "text": "Sich ausruhen heißt: sich hinlegen und nichts Anstrengendes tun."},
+      {"formen": ["versorge"], "text": "Sich versorgen heißt: sich holen, was man braucht."},
+      {"formen": ["Getränken"], "text": "Getränke sind alles, was man trinkt, zum Beispiel Tee."}
+    ],
+    // Silbentrennung für die Silbenschrift. Wörter, die hier fehlen, gelten als einsilbig.
+    silben: "Wa-rum be-kom-men ei-ne Er-käl-tung Na-se im-mer wie-der nie-sen An-zei-chen ei-ner Manch-mal kom-men Hus-ten Kopf-schmer-zen o-der leich-tes Fie-ber da-zu zu-sätz-lich mü-de we-nig E-ner-gie et-wa Wo-che aus-ge-stan-den bes-ser da-ge-gen hart-nä-ckig hal-ten län-ger dau-ern ver-geht ent-steht Vi-ren win-zi-ge Krank-heits-er-re-ger blo-ßem Au-ge se-hen Er-käl-te-te Men-schen ver-tei-len Spre-chen Nie-sen die-se ein-at-mest kannst an-ste-cken kön-nen Hän-den Ge-gen-stän-den be-fin-den be-rührst blei-ben haf-ten Bei-spiel Ge-sicht Au-gen dei-nen Kör-per ge-lan-gen „Er-käl-tung“ Ei-ne Frü-her glaub-ten Käl-te Er-kran-kung aus-lö-sen Da-her Na-me Heu-te wis-sen al-lein ver-ur-sacht kei-ne Da-zu müs-sen Er-käl-tungs-vi-ren Er-käl-tun-gen je-der Jah-res-zeit Win-ter tre-ten a-ber häu-fi-ger ver-brin-gen vie-le näm-lich zu-sam-men ge-schlos-se-nen Räu-men ver-brei-ten Au-ßer-dem küh-le-ren Mo-na-ten ge-heizt tro-cke-ne da-durch Schleim-häu-te aus-trock-nen A-ber feucht Krank-heits-er-re-ger ab-fan-gen las-sen ver-mei-den re-gel-mä-ßig Hän-de wäschst Be-rüh-re mög-lichst un-ge-wa-sche-nen Lüf-te sor-ge fri-sche Nie-se hus-te Arm-beu-ge be-nutz-te Ta-schen-tü-cher Müll-ei-mer Un-ter-stüt-ze Ab-wehr dei-nes Kör-pers in-dem ge-nü-gend be-wegst ab-wechs-lungs-reich er-käl-tet ru-he ver-sor-ge war-men Ge-trän-ken wirst",
+    seiten: [
+      {
+        text: "Die Nase läuft, der Hals kratzt und du musst immer wieder niesen: Das sind die Anzeichen einer Erkältung. Manchmal kommen Husten, Kopfschmerzen oder leichtes Fieber dazu. Oft fühlst du dich zusätzlich müde und hast wenig Energie. Meist ist eine Erkältung nach etwa einer Woche ausgestanden und es geht dir wieder besser. Der Husten dagegen kann sich hartnäckig halten. Es kann länger dauern, bis er vergeht.",
+        aufgabe: {
+          art: "ueberschrift",
+          frage: "Welche Überschrift passt zu diesem Abschnitt?",
+          antworten: [
+          { text: "Woran merkst du, dass du erkältet bist?", richtig: true },
+          { text: "Wie Viren in deinen Körper kommen", richtig: false },
+          { text: "Woher das Wort „Erkältung“ kommt", richtig: false },
+          { text: "Tipps gegen Erkältungen", richtig: false }
+          ]
+        }
+      },
+      {
+        text: "Eine Erkältung entsteht durch Viren. Das sind winzige Krankheitserreger, die man mit bloßem Auge nicht sehen kann. Erkältete Menschen verteilen sie beim Sprechen, Husten oder Niesen in der Luft. Wenn du diese Luft einatmest, kannst du dich anstecken. Viren können sich auch auf Händen oder Gegenständen befinden. Wenn du diese berührst, bleiben Viren an dir haften. Fasst du dir dann zum Beispiel ins Gesicht, können sie durch Nase, Augen oder Mund in deinen Körper gelangen.",
+        aufgabe: {
+          art: "frage",
+          frage: "Wie kannst du dich mit Erkältungsviren anstecken?",
+          antworten: [
+          { text: "Du atmest Luft ein, in der Viren sind.", richtig: true },
+          { text: "Du berührst Viren und fasst dir dann ins Gesicht.", richtig: true },
+          { text: "Du schaust einen erkälteten Menschen an.", richtig: false },
+          { text: "Du liest ein Buch über Viren.", richtig: false }
+          ]
+        }
+      },
+      {
+        text: "Im Wort „Erkältung“ steckt das Wort „kalt“. Früher glaubten die Menschen, dass Kälte die Erkrankung auslösen kann. Daher kommt auch der Name. Heute wissen wir: Kälte allein verursacht keine Erkältung. Dazu müssen erst Erkältungsviren in deinen Körper gelangen.",
+        aufgabe: {
+          art: "ueberschrift",
+          frage: "Welche Überschrift passt zu diesem Abschnitt?",
+          antworten: [
+          { text: "Woher hat die Erkältung ihren Namen?", richtig: true },
+          { text: "Die Anzeichen einer Erkältung", richtig: false },
+          { text: "Warum es im Winter mehr Erkältungen gibt", richtig: false },
+          { text: "So schützt du dich vor Viren", richtig: false }
+          ]
+        }
+      },
+      {
+        text: "Erkältungen gibt es zu jeder Jahreszeit. Im Herbst und Winter treten sie aber häufiger auf. Dann verbringen viele Menschen nämlich wieder mehr Zeit zusammen in geschlossenen Räumen. Dort können sich Viren gut verbreiten. Außerdem wird in den kühleren Monaten wieder mehr geheizt. Die trockene Luft, die dadurch entsteht, kann die Schleimhäute in Nase und Hals austrocknen. Aber nur wenn die Schleimhäute feucht sind, können sie Krankheitserreger abfangen.",
+        aufgabe: {
+          art: "frage",
+          frage: "Warum gibt es im Herbst und Winter mehr Erkältungen?",
+          antworten: [
+          { text: "Viele Menschen sind zusammen in geschlossenen Räumen.", richtig: true },
+          { text: "Die trockene Heizungsluft trocknet die Schleimhäute aus.", richtig: true },
+          { text: "Die Kälte allein macht krank.", richtig: false },
+          { text: "Im Winter gibt es keine frische Luft.", richtig: false }
+          ]
+        }
+      },
+      {
+        text: "Erkältungen lassen sich vermeiden, wenn du dir regelmäßig die Hände gut wäschst. Berühre dein Gesicht möglichst wenig mit ungewaschenen Händen. Lüfte regelmäßig und sorge für frische Luft. Niese und huste in die Armbeuge. Wirf benutzte Taschentücher gleich in den Mülleimer. Unterstütze die Abwehr deines Körpers, indem du genügend schläfst, dich bewegst und abwechslungsreich isst. Wenn du erkältet bist, ruhe dich aus und versorge dich mit warmen Getränken. Du wirst sehen, dass es dir dann bald wieder besser geht.",
+        aufgabe: {
+          art: "frage",
+          frage: "Was hilft, damit du keine Erkältung bekommst?",
+          antworten: [
+          { text: "Wasche dir regelmäßig gut die Hände.", richtig: true },
+          { text: "Niese und huste in die Armbeuge.", richtig: true },
+          { text: "Stecke benutzte Taschentücher in die Hosentasche.", richtig: false },
+          { text: "Lass die Fenster immer zu.", richtig: false }
+          ]
+        }
+      }
+    ]
+  }
+  // , { id: "...", titel: "...", bild: "🐻", seiten: [ { text: "...", aufgabe: {...} }, ... ] }
+];
+
+/* =====================================================================
+   TEMPOSTUFEN (Wörter pro Minute, ungefähr)
+   aufnahme: "langsam" = beim Mitlesen mit Stimme die langsame Aufnahme in
+   normaler Geschwindigkeit nehmen. Hat der Text KEINE langsame Aufnahme,
+   gibt es bei dieser Stufe keine Stimme (der gelbe Kasten läuft ohne Ton).
+   rateEinzeln: Die normale Aufnahme ist die Gepard-Version.
+   Sie wird mit dieser Geschwindigkeit abgespielt (1 = normal, 0.85 = etwas langsamer).
+   Hier kann man die Geschwindigkeit leicht anpassen.
+   ===================================================================== */
+const TEMPI = [
+  { id: "schildkroete", name: "Schildkröte", mit: "mit der Schildkröte", bild: "🐢", wpm: 50, aufnahme: "langsam" },
+  { id: "hase",         name: "Hase",        mit: "mit dem Hasen",       bild: "🐇", wpm: 80,  rateEinzeln: 0.85 },
+  { id: "gepard",       name: "Gepard",      mit: "mit dem Gepard",      bild: "🐆", wpm: 110, rateEinzeln: 1 }
+];
+
+/* ---------- Zustand ---------- */
+let textIndex = 0;
+let tempoIndex = 0;
+let seite = 0;
+let wortIndex = -1;
+let laeuft = false;
+let timer = null;
+let woerter = [];
+
+/* Stopp am Punkt: so viele Millisekunden bleibt der Kasten am Satzende länger stehen */
+const STOPP_PAUSE = 500;
+let stoppAmPunkt = false;
+
+function zeigeStopp() {
+  $("stoppSchalter").classList.toggle("an", stoppAmPunkt);
+  $("stoppSchalter").querySelector(".zustand").textContent = stoppAmPunkt ? "AN" : "AUS";
+  $("stoppKnopf").textContent = stoppAmPunkt ? "🛑 an" : "🛑 aus";
+  $("stoppKnopf").classList.toggle("aus", !stoppAmPunkt);
+}
+let silbenAn = false;
+function zeigeSilben() {
+  $("silbenSchalter").classList.toggle("an", silbenAn);
+  $("silbenSchalter").querySelector(".zustand").textContent = silbenAn ? "AN" : "AUS";
+  $("silbenKnopf").classList.toggle("aus", !silbenAn);
+}
+function wechsleSilben() {
+  silbenAn = !silbenAn;
+  speichern("silben", silbenAn);
+  zeigeSilben();
+  // Beim Lesen: Text sofort neu zeichnen, gelber Kasten bleibt an seiner Stelle
+  if ($("lesen").classList.contains("aktiv")) {
+    const merke = wortIndex;
+    const fertig = $("weiterButton").classList.contains("bereit");
+    baueWoerter();
+    if (wortModus) markiereErklaerteWoerter();
+    if (fertig) woerter.forEach(w => w.classList.add("gelesen"));
+    else if (merke >= 0) markiere(merke);
+    wortIndex = merke;
+  }
+}
+function wechsleStopp() {
+  stoppAmPunkt = !stoppAmPunkt;
+  speichern("stopp", stoppAmPunkt);
+  zeigeStopp();
+}
+
+/* ---------- Speichern (nur im Browser, abgesichert) ---------- */
+function laden(schluessel, standard) {
+  try { const w = localStorage.getItem("lesetempo_" + schluessel); return w === null ? standard : JSON.parse(w); }
+  catch (e) { return standard; }
+}
+function speichern(schluessel, wert) {
+  try { localStorage.setItem("lesetempo_" + schluessel, JSON.stringify(wert)); } catch (e) {}
+}
+
+const $ = (id) => document.getElementById(id);
+
+function zeige(ansicht) {
+  document.querySelectorAll(".ansicht").forEach(a => a.classList.remove("aktiv"));
+  $(ansicht).classList.add("aktiv");
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Startseite aufbauen ---------- */
+function baueTextliste() {
+  const liste = $("textliste");
+  liste.innerHTML = "";
+  TEXTE.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.className = "textwahl" + (i === textIndex ? " gewaehlt" : "");
+    b.innerHTML = '<span class="bild">' + t.bild + '</span><span></span>';
+    b.lastChild.textContent = t.titel;
+    b.onclick = () => { textIndex = i; speichern("text", t.id); baueTextliste(); zeigeStimme(); };
+    liste.appendChild(b);
+  });
+}
+
+function baueTempoliste(zielId, beiWahl) {
+  const liste = $(zielId);
+  liste.innerHTML = "";
+  TEMPI.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.className = "tempowahl" + (i === tempoIndex ? " gewaehlt" : "");
+    b.innerHTML = '<span class="bild">' + t.bild + '</span>' + t.name;
+    b.onclick = () => { tempoIndex = i; speichern("tempo", t.id); beiWahl(); };
+    liste.appendChild(b);
+  });
+}
+
+/* ---------- Lesen ---------- */
+function zeigeSeite() {
+  setzeWortModus(false);
+  stopp();
+  const text = TEXTE[textIndex];
+  $("textTitel").textContent = seite === 0 ? text.titel : "";
+  $("textTitel").style.display = seite === 0 ? "" : "none";
+
+  baueWoerter();
+  wortIndex = -1;
+  zeigeStopp();
+  zeigeSilben();
+  zeigeStimme();
+
+  $("seitenAnzeige").textContent = "Seite " + (seite + 1) + " von " + text.seiten.length;
+  const punkte = $("punkte");
+  punkte.innerHTML = "";
+  text.seiten.forEach((_, i) => {
+    const d = document.createElement("div");
+    d.className = "punkt" + (i < seite ? " fertig" : i === seite ? " jetzt" : "");
+    punkte.appendChild(d);
+  });
+
+  $("zurueckButton").disabled = seite === 0;
+  $("weiterButton").textContent = hatAufgabe(seite) ? "Aufgabe ✏️"
+    : (seite === text.seiten.length - 1 ? "Fertig ✔" : "Weiter ▶");
+  $("weiterButton").classList.remove("bereit");
+  $("tempoKnopf").textContent = TEMPI[tempoIndex].bild + " " + TEMPI[tempoIndex].name;
+  $("startButton").textContent = "▶ Start";
+  document.querySelector(".lesebereich").scrollTop = 0;
+}
+
+/* Text der Seite in einzelne Wörter (und bei Silbenschrift in Silben) zerlegen */
+function baueWoerter() {
+  const text = TEXTE[textIndex];
+  const p = $("lesetext");
+  p.innerHTML = "";
+  woerter = [];
+  const trennung = silbenListe(text);
+  seitenText(text.seiten[seite]).split(/\s+/).filter(Boolean).forEach((w, i) => {
+    const s = document.createElement("span");
+    s.className = "wort";
+    // Wort und Satzzeichen dahinter trennen
+    const teile = w.match(/^(.*?)([.,!?;:]*)$/);
+    const kern = teile[1], zeichen = teile[2];
+    // Satzende? (aber nicht bei Zahlen wie „3.“)
+    s.satzende = /[.!?]/.test(zeichen) && !/^\d+$/.test(kern);
+    if (silbenAn && !/^\d+$/.test(kern)) {
+      silbenVon(kern, trennung).forEach((silbe, k) => {
+        const sp = document.createElement("span");
+        sp.className = k % 2 === 0 ? "silbe1" : "silbe2";
+        sp.textContent = silbe;
+        s.appendChild(sp);
+      });
+    } else {
+      s.appendChild(document.createTextNode(kern));
+    }
+    if (zeichen) {
+      if (s.satzende) {
+        const z = document.createElement("span");
+        z.className = "satzzeichen";
+        z.textContent = zeichen;
+        s.appendChild(z);
+      } else {
+        s.appendChild(document.createTextNode(zeichen));
+      }
+    }
+    s.onclick = () => { springeZu(i); };
+    p.appendChild(s);
+    p.appendChild(document.createTextNode(" "));
+    woerter.push(s);
+  });
+}
+
+/* Silben eines Wortes; Wörter mit Bindestrich (z. B. „Ur-Adventskranz“) teilweise trennen */
+function silbenVon(kern, trennung) {
+  if (trennung[kern]) return trennung[kern];
+  if (kern.indexOf("-") > 0) {
+    const silben = [];
+    kern.split("-").forEach((teil, k, alle) => {
+      const s = (trennung[teil] || [teil]).slice();
+      if (k < alle.length - 1) s[s.length - 1] += "-";
+      silben.push(...s);
+    });
+    return silben;
+  }
+  return [kern];
+}
+
+/* Silbenliste eines Textes: "Ko-lum-bus" → { Kolumbus: ["Ko","lum","bus"] } */
+function silbenListe(text) {
+  const liste = {};
+  (text.silben || "").split(/\s+/).filter(Boolean).forEach(w => {
+    liste[w.replace(/-/g, "")] = w.split("-");
+  });
+  return liste;
+}
+
+/* Wie lange ein Wort markiert bleibt: lange Wörter etwas länger,
+   nach Satzzeichen eine kleine Pause. */
+function dauer(wort) {
+  const grund = 60000 / TEMPI[tempoIndex].wpm;
+  const buchstaben = wort.replace(/[^\wäöüÄÖÜßñ]/g, "").length;
+  let faktor = 0.55 + buchstaben / 12;
+  faktor = Math.min(Math.max(faktor, 0.7), 1.8);
+  let ms = grund * faktor;
+  if (/[.!?]$/.test(wort)) ms += grund * 0.6;
+  else if (/[,;:]$/.test(wort)) ms += grund * 0.3;
+  return ms;
+}
+
+function markiere(i) {
+  woerter.forEach((s, k) => {
+    s.classList.toggle("markiert", k === i);
+    s.classList.toggle("stopp", k === i && stoppAmPunkt && s.satzende);
+    s.classList.toggle("gelesen", k < i);
+  });
+  wortIndex = i;
+  if (woerter[i]) woerter[i].scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function schritt() {
+  const naechstes = wortIndex + 1;
+  if (naechstes >= woerter.length) {
+    seiteFertig();
+    return;
+  }
+  markiere(naechstes);
+  let ms = dauer(woerter[naechstes].textContent);
+  if (stoppAmPunkt && woerter[naechstes].satzende) ms += STOPP_PAUSE;
+  timer = setTimeout(schritt, ms);
+}
+
+function start() {
+  // Seite schon fertig gelesen? Dann von vorne
+  if ($("weiterButton").classList.contains("bereit") || wortIndex >= woerter.length) {
+    wortIndex = -1;
+    $("weiterButton").classList.remove("bereit");
+  }
+  laeuft = true;
+  $("startButton").textContent = "⏸ Pause";
+  $("startButton").classList.add("pause");
+  if (stimmeAktiv()) { starteStimme(); return; }
+  if (wortIndex >= 0) {
+    // Pause beenden: aktuelles Wort noch kurz zeigen, dann weiter
+    timer = setTimeout(schritt, dauer(woerter[wortIndex].textContent));
+  } else {
+    timer = setTimeout(schritt, 400);
+  }
+}
+
+function stopp() {
+  laeuft = false;
+  clearTimeout(timer);
+  halteStimme();
+  $("startButton").classList.remove("pause");
+  $("startButton").textContent = wortIndex >= 0 ? "▶ Weiter lesen" : "▶ Start";
+}
+
+function seiteFertig() {
+  laeuft = false;
+  clearTimeout(timer);
+  halteStimme();
+  woerter.forEach(s => { s.classList.remove("markiert"); s.classList.add("gelesen"); });
+  wortIndex = woerter.length - 1;
+  $("startButton").classList.remove("pause");
+  $("startButton").textContent = "▶ Nochmal";
+  $("weiterButton").classList.add("bereit");
+}
+
+function springeZu(i) {
+  if (wortModus) { zeigeErklaerung(i); return; }
+  const warAn = laeuft;
+  stopp();
+  markiere(i);
+  wortIndex = i;
+  $("startButton").textContent = "▶ Weiter lesen";
+  if (warAn) start();
+}
+
+/* ---------- Mit Stimme mitlesen ----------
+   Die Aufnahme läuft, und der gelbe Kasten folgt der Stimme.
+   Das Tempo ändert die Abspielgeschwindigkeit (die Stimme bleibt gleich hoch). */
+let stimmeAn = false;
+let ton = null, tonDatei = "", tonFehler = false;
+let folgeId = null, stoppPauseTimer = null, gestopptBei = -1;
+
+function hatStimme() { return !!TEXTE[textIndex].stimme; }
+function stimmeAktiv() { return stimmeAn && hatStimme() && !tonFehler && tonFuerTempo(); }
+/* Gibt es für die gewählte Tempostufe eine passende Aufnahme? (Schildkröte nur mit langsamer Aufnahme) */
+function tonFuerTempo() {
+  const name = TEMPI[tempoIndex].aufnahme;
+  return !(name && !TEXTE[textIndex].stimme[name]);
+}
+/* Welche Aufnahme passt zur gewählten Tempostufe? */
+function aufnahme() {
+  const st = TEXTE[textIndex].stimme;
+  const name = TEMPI[tempoIndex].aufnahme;
+  return (name && st[name]) ? st[name] : st;
+}
+function eigeneAufnahme() { return aufnahme() !== TEXTE[textIndex].stimme; }
+function seitenZeiten() { return aufnahme().zeiten[seite]; }
+
+/* Wie schnell liest die Aufnahme? (Wörter pro Minute, Pausen eingerechnet) */
+function aufnahmeTempo() {
+  let woerterZahl = 0, sekunden = 0;
+  TEXTE[textIndex].stimme.zeiten.forEach(z => {
+    woerterZahl += z.length;
+    sekunden += z[z.length - 1][1] - z[0][0];
+  });
+  return woerterZahl / sekunden * 60;
+}
+function abspielTempo() {
+  if (eigeneAufnahme()) return 1;   // eigene Aufnahme: normal abspielen
+  // Normale Aufnahme (= Gepard-Version): Gepard normal, Hase etwas langsamer
+  if (TEMPI[tempoIndex].rateEinzeln) return TEMPI[tempoIndex].rateEinzeln;
+  const r = TEMPI[tempoIndex].wpm / aufnahmeTempo();
+  return Math.min(Math.max(r, 0.5), 1.5);
+}
+
+function holeTon() {
+  const datei = aufnahme().datei;
+  if (ton && tonDatei === datei) return ton;
+  if (ton) ton.pause();
+  ton = new Audio(datei);
+  tonDatei = datei;
+  tonFehler = false;
+  ton.preload = "auto";
+  ton.preservesPitch = true; ton.webkitPreservesPitch = true; ton.mozPreservesPitch = true;
+  ton.onerror = () => tonProblem();
+  return ton;
+}
+
+function tonProblem() {
+  tonFehler = true;
+  if (laeuft) stopp();
+  $("tonHinweis").textContent = "🔇 Die Tondatei „" + tonDatei + "“ wurde nicht gefunden. Sie muss im selben Ordner wie die App liegen. Drücke nochmal ▶ Start, dann läuft der Kasten ohne Stimme.";
+  $("tonHinweis").classList.add("sichtbar");
+}
+
+function starteStimme() {
+  const a = holeTon();
+  const z = seitenZeiten();
+  const ab = wortIndex >= 0 ? z[wortIndex][0] : Math.max(z[0][0] - 0.15, 0);
+  gestopptBei = -1;
+  a.playbackRate = abspielTempo();
+  try { a.currentTime = ab; } catch (e) {}
+  const v = a.play();
+  if (v && v.catch) v.catch(() => { if (!tonFehler) { stopp(); } });
+  cancelAnimationFrame(folgeId);
+  folgeId = requestAnimationFrame(folge);
+}
+
+function halteStimme() {
+  cancelAnimationFrame(folgeId);
+  clearTimeout(stoppPauseTimer);
+  if (ton) ton.pause();
+}
+
+function folge() {
+  if (!laeuft || !ton) return;
+  const t = ton.currentTime;
+  const z = seitenZeiten();
+  // Ende der Seite erreicht?
+  if (t >= z[z.length - 1][1] + 0.1 || ton.ended) { seiteFertig(); return; }
+  // Welches Wort wird gerade gesprochen?
+  let i = Math.max(wortIndex, 0);
+  while (i + 1 < z.length && z[i + 1][0] <= t) i++;
+  while (i > 0 && z[i][0] > t) i--;
+  if (t >= z[0][0] - 0.05 && i !== wortIndex) markiere(i);
+  // Stopp am Punkt: am Satzende kurz anhalten
+  if (stoppAmPunkt && woerter[i] && woerter[i].satzende && t >= z[i][1] && gestopptBei !== i && !ton.paused) {
+    gestopptBei = i;
+    ton.pause();
+    stoppPauseTimer = setTimeout(() => { if (laeuft) ton.play(); }, STOPP_PAUSE);
+  }
+  folgeId = requestAnimationFrame(folge);
+}
+
+function zeigeStimme() {
+  const da = hatStimme();
+  $("stimmeBlock").style.display = da ? "" : "none";
+  $("stimmeKnopf").style.display = da ? "" : "none";
+  $("stimmeSchalter").classList.toggle("an", stimmeAn);
+  $("stimmeSchalter").querySelector(".zustand").textContent = stimmeAn ? "AN" : "AUS";
+  $("stimmeKnopf").classList.toggle("aus", !stimmeAn);
+  if (!stimmeAn) $("tonHinweis").classList.remove("sichtbar");
+  const ohneTon = stimmeAn && da && !tonFuerTempo();
+  const hinweis = TEMPI[tempoIndex].bild + " Bei diesem Text gibt es für die " + TEMPI[tempoIndex].name + " keine Stimme zum Anhören. Der gelbe Kasten läuft ohne Ton.";
+  ["ohneTonStart", "ohneTonLesen"].forEach(id => {
+    $(id).textContent = hinweis;
+    $(id).classList.toggle("sichtbar", ohneTon);
+  });
+}
+function wechsleStimme() {
+  const warAn = laeuft;
+  if (warAn) stopp();
+  stimmeAn = !stimmeAn;
+  tonFehler = false;
+  speichern("stimme", stimmeAn);
+  zeigeStimme();
+  if (stimmeAn && hatStimme()) holeTon();
+  if (warAn) start();
+}
+
+/* ---------- Knöpfe ---------- */
+$("losButton").onclick = () => { seite = 0; zeige("lesen"); zeigeSeite(); };
+$("homeButton").onclick = () => { stopp(); zeige("start"); baueTextliste(); startTempo(); };
+$("startButton").onclick = () => { laeuft ? stopp() : start(); };
+$("nochmalButton").onclick = () => { stopp(); markiere(-1); wortIndex = -1; $("weiterButton").classList.remove("bereit"); $("startButton").textContent = "▶ Start"; };
+$("zurueckButton").onclick = () => { if (seite > 0) { seite--; zeigeSeite(); } };
+$("weiterButton").onclick = () => {
+  stopp();
+  weiterNachVerstanden();
+};
+/* Unbekannte Wörter klären: Wortmodus an (Wörter mit Erklärung antippen) */
+$("woerterButton").onclick = () => {
+  stopp();
+  markiere(-1);
+  setzeWortModus(true);
+  markiereErklaerteWoerter();
+};
+
+function weiterNachVerstanden() {
+  setzeWortModus(false);
+  if (hatAufgabe(seite)) zeigeAufgabe();
+  else naechsteSeite();
+}
+
+/* ---------- Wörter erklären ---------- */
+let wortModus = false;
+
+function setzeWortModus(an) {
+  wortModus = an;
+  document.body.classList.toggle("wortmodus", an);
+}
+
+function kernwort(i) { return woerter[i].textContent.replace(/[.,!?;:]+$/, ""); }
+
+function erklaerungFuer(wort) {
+  const liste = TEXTE[textIndex].erklaerungen || [];
+  return liste.find(e => e.formen.indexOf(wort) >= 0) || null;
+}
+
+function markiereErklaerteWoerter() {
+  woerter.forEach((w, i) => w.classList.toggle("erklaert", !!erklaerungFuer(kernwort(i))));
+}
+
+$("jaButton").onclick = () => { $("verstandenFenster").classList.remove("offen"); weiterNachVerstanden(); };
+$("neinButton").onclick = () => {
+  $("verstandenFenster").classList.remove("offen");
+  zeige("lesen");
+  markiere(-1);
+  setzeWortModus(true);
+  markiereErklaerteWoerter();
+};
+$("wortFertig").onclick = () => weiterNachVerstanden();
+
+let vorleseText = "";
+function zeigeErklaerung(i) {
+  const wort = kernwort(i);
+  const e = erklaerungFuer(wort);
+  $("erklaerWort").textContent = wort;
+  if (e) {
+    $("erklaerText").textContent = e.text;
+    vorleseText = wort + ". " + e.text;
+  } else {
+    $("erklaerText").textContent = "Frag deine Lehrerin.";
+    vorleseText = wort + ". Frag deine Lehrerin.";
+    merkeUnbekannt(wort);
+  }
+  $("erklaerFenster").classList.add("offen");
+}
+$("erklaerZu").onclick = () => {
+  try { speechSynthesis.cancel(); } catch (e) {}
+  $("erklaerFenster").classList.remove("offen");
+};
+
+/* Vorlesen mit der deutschen Stimme des Browsers */
+function deutscheStimme() {
+  try {
+    const st = speechSynthesis.getVoices();
+    return st.find(v => v.lang === "de-DE") || st.find(v => /^de/i.test(v.lang)) || null;
+  } catch (e) { return null; }
+}
+$("vorlesenButton").onclick = () => {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(vorleseText);
+    u.lang = "de-DE";
+    const v = deutscheStimme();
+    if (v) u.voice = v;
+    u.rate = 0.85;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+};
+try { speechSynthesis.getVoices(); } catch (e) {}
+
+/* Wörter ohne Erklärung merken (nur das Wort, nur auf diesem Gerät) */
+function merkeUnbekannt(wort) {
+  const liste = laden("unbekannt", {});
+  const schluessel = TEXTE[textIndex].titel + " | " + wort;
+  liste[schluessel] = (liste[schluessel] || 0) + 1;
+  speichern("unbekannt", liste);
+}
+
+/* Lehrer-Ansicht: Überschrift auf der Startseite 2 Sekunden gedrückt halten */
+let lehrerTimer = null;
+function zeigeLehrer() {
+  const liste = laden("unbekannt", {});
+  const ol = $("lehrerListe");
+  ol.innerHTML = "";
+  const eintraege = Object.keys(liste).sort((a, b) => liste[b] - liste[a]);
+  if (eintraege.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "Noch keine Wörter.";
+    ol.appendChild(li);
+  }
+  eintraege.forEach(k => {
+    const li = document.createElement("li");
+    const teile = k.split(" | ");
+    li.textContent = teile[1] + "  (" + liste[k] + "×)  – " + teile[0];
+    ol.appendChild(li);
+  });
+  $("lehrerFenster").classList.add("offen");
+}
+$("logo").addEventListener("pointerdown", () => { lehrerTimer = setTimeout(zeigeLehrer, 2000); });
+["pointerup", "pointerleave", "pointercancel"].forEach(ev => $("logo").addEventListener(ev, () => clearTimeout(lehrerTimer)));
+$("logo").addEventListener("contextmenu", e => e.preventDefault());
+$("lehrerZu").onclick = () => $("lehrerFenster").classList.remove("offen");
+$("lehrerLeeren").onclick = () => {
+  if (confirm("Liste wirklich leeren?")) { speichern("unbekannt", {}); zeigeLehrer(); }
+};
+
+function naechsteSeite() {
+  const text = TEXTE[textIndex];
+  if (seite < text.seiten.length - 1) { seite++; zeige("lesen"); zeigeSeite(); }
+  else { zeigeRueckmeldung(); }
+}
+
+/* ---------- Aufgaben ---------- */
+function seitenText(s) { return typeof s === "string" ? s : s.text; }
+function hatAufgabe(i) { const s = TEXTE[textIndex].seiten[i]; return fragenAn && !!(s && s.aufgabe); }
+
+/* Aufgaben ein/aus: AUS = nur lesen, Abschnitt für Abschnitt, ohne Fragen und Überschriften */
+let fragenAn = true;
+function zeigeFragen() {
+  $("fragenSchalter").classList.toggle("an", fragenAn);
+  $("fragenSchalter").querySelector(".zustand").textContent = fragenAn ? "AN" : "AUS";
+}
+function wechsleFragen() {
+  fragenAn = !fragenAn;
+  speichern("fragen", fragenAn);
+  zeigeFragen();
+}
+
+let antwortKnoepfe = [];
+let versuche = 0;
+
+function mische(liste) {
+  const l = liste.slice();
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  return l;
+}
+
+function zeigeAufgabe() {
+  const seiten = TEXTE[textIndex].seiten;
+  const a = seiten[seite].aufgabe;
+  const anzahl = seiten.filter(s => s && s.aufgabe).length;
+  const nummer = seiten.slice(0, seite + 1).filter(s => s && s.aufgabe).length;
+  $("aufgabeNummer").textContent = "Aufgabe " + nummer + " von " + anzahl;
+  $("aufgabeArt").textContent = a.art === "ueberschrift" ? "📰 Überschrift finden" : "❓ Frage zum Text";
+  $("aufgabeFrage").textContent = a.frage;
+  // Wie viele Antworten sind richtig? (wird aus den Antworten gezählt)
+  const richtige = a.antworten.filter(x => x.richtig).length;
+  $("aufgabeAnzahl").textContent = "☝️ " + (richtige === 1 ? "1 Antwort ist richtig." : richtige + " Antworten sind richtig.");
+  versuche = 0;
+  const liste = $("antwortliste");
+  liste.innerHTML = "";
+  antwortKnoepfe = [];
+  mische(a.antworten).forEach(ant => {
+    const b = document.createElement("button");
+    b.className = "antwortwahl";
+    b.innerHTML = '<span class="kaestchen"></span><span></span>';
+    b.lastChild.textContent = ant.text;
+    b.richtig = ant.richtig;
+    b.onclick = () => {
+      if (b.gesperrt) return;
+      b.classList.toggle("gewaehlt");
+      b.firstChild.textContent = b.classList.contains("gewaehlt") ? "✓" : "";
+      $("aufgabeMeldung").textContent = "";
+    };
+    liste.appendChild(b);
+    antwortKnoepfe.push(b);
+  });
+  setzeAufgabenKnoepfe("pruefen");
+  $("aufgabeMeldung").textContent = "";
+  zeige("aufgabe");
+}
+
+function setzeAufgabenKnoepfe(zustand) {
+  $("pruefenButton").style.display = zustand === "pruefen" ? "" : "none";
+  $("nochmalVersuchen").style.display = zustand === "nochmal" ? "" : "none";
+  $("aufgabeWeiter").style.display = zustand === "weiter" ? "" : "none";
+  $("zumText").style.visibility = zustand === "weiter" ? "hidden" : "visible";
+}
+
+$("pruefenButton").onclick = () => {
+  const gewaehlt = antwortKnoepfe.filter(b => b.classList.contains("gewaehlt"));
+  if (gewaehlt.length === 0) {
+    $("aufgabeMeldung").textContent = "Tippe mindestens eine Antwort an.";
+    return;
+  }
+  versuche++;
+  const allesRichtig = antwortKnoepfe.every(b => b.richtig === b.classList.contains("gewaehlt"));
+  const fehlt = antwortKnoepfe.some(b => b.richtig && !b.classList.contains("gewaehlt"));
+  const falsch = antwortKnoepfe.some(b => !b.richtig && b.classList.contains("gewaehlt"));
+  antwortKnoepfe.forEach(b => {
+    const an = b.classList.contains("gewaehlt");
+    b.gesperrt = true;
+    if (an && b.richtig) { b.classList.add("richtig"); b.firstChild.textContent = "✓"; }
+    if (an && !b.richtig) { b.classList.add("falsch"); b.firstChild.textContent = "✗"; }
+  });
+  if (allesRichtig) {
+    $("aufgabeMeldung").textContent = versuche === 1 ? "🌟 Super, alles richtig!" : "🌟 Jetzt stimmt alles. Toll!";
+    setzeAufgabenKnoepfe("weiter");
+  } else if (versuche >= 2) {
+    // Nach dem 2. Versuch: Lösung zeigen
+    antwortKnoepfe.forEach(b => {
+      if (b.richtig && !b.classList.contains("gewaehlt")) { b.classList.add("richtig", "fehlt"); b.firstChild.textContent = "✓"; }
+    });
+    $("aufgabeMeldung").textContent = "Schau mal: Die grünen Antworten sind richtig.";
+    setzeAufgabenKnoepfe("weiter");
+  } else {
+    $("aufgabeMeldung").textContent = falsch
+      ? "Fast! Rot passt nicht. Versuch es nochmal."
+      : "Gut! Aber es ist noch eine Antwort richtig. Versuch es nochmal.";
+    setzeAufgabenKnoepfe("nochmal");
+  }
+};
+
+$("nochmalVersuchen").onclick = () => {
+  antwortKnoepfe.forEach(b => {
+    b.gesperrt = false;
+    if (b.classList.contains("falsch")) { b.classList.remove("falsch", "gewaehlt"); b.firstChild.textContent = ""; }
+    b.classList.remove("richtig");
+  });
+  $("aufgabeMeldung").textContent = "";
+  setzeAufgabenKnoepfe("pruefen");
+};
+
+$("aufgabeWeiter").onclick = () => { naechsteSeite(); };
+$("zumText").onclick = () => { zeige("lesen"); zeigeSeite(); };
+
+$("tempoKnopf").onclick = () => {
+  const warAn = laeuft;
+  stopp();
+  baueTempoliste("tempoliste2", () => {
+    $("tempoFenster").classList.remove("offen");
+    zeigeStimme();
+    $("tempoKnopf").textContent = TEMPI[tempoIndex].bild + " " + TEMPI[tempoIndex].name;
+    if (warAn) start();
+  });
+  $("tempoFenster").classList.add("offen");
+};
+$("tempoFenster").onclick = (e) => { if (e.target.id === "tempoFenster") $("tempoFenster").classList.remove("offen"); };
+
+/* ---------- Rückmeldung ---------- */
+function zeigeRueckmeldung() {
+  $("frage").style.display = "flex";
+  $("antwort").classList.remove("sichtbar");
+  zeige("rueckmeldung");
+}
+
+document.querySelectorAll(".rueckknopf").forEach(b => {
+  b.onclick = () => {
+    const a = b.dataset.antwort;
+    const t = TEMPI[tempoIndex];
+    let bild, text;
+    const schneller = TEMPI[tempoIndex + 1];
+    const langsamer = TEMPI[tempoIndex - 1];
+    if (a === "gut") {
+      bild = "🌟";
+      text = schneller
+        ? "Super gemacht! Wenn du magst, probier beim nächsten Mal das Tempo " + schneller.mit + " " + schneller.bild + "."
+        : "Super gemacht! Du liest so schnell wie ein " + t.name + " " + t.bild + "!";
+    } else if (a === "schnell") {
+      bild = "💪";
+      text = langsamer
+        ? "Kein Problem! Probier es nochmal " + langsamer.mit + " " + langsamer.bild + "."
+        : "Kein Problem! Lies den Text nochmal. Mit jedem Mal wird es leichter.";
+    } else {
+      bild = "🚀";
+      text = schneller
+        ? "Toll! Dann probier es nochmal schneller, " + schneller.mit + " " + schneller.bild + "."
+        : "Wow, du liest schon richtig schnell!";
+    }
+    $("antwortBild").textContent = bild;
+    $("antwortText").textContent = text;
+    $("frage").style.display = "none";
+    $("antwort").classList.add("sichtbar");
+  };
+});
+
+$("nochmalLesen").onclick = () => { seite = 0; zeige("lesen"); zeigeSeite(); };
+$("zurStartseite").onclick = () => { zeige("start"); baueTextliste(); startTempo(); };
+
+/* ---------- Beim Öffnen ---------- */
+function startTempo() {
+  baueTempoliste("tempoliste", startTempo);
+  zeigeStimme();
+}
+(function init() {
+  const tId = laden("text", null);
+  const ti = TEXTE.findIndex(t => t.id === tId);
+  if (ti >= 0) textIndex = ti;
+  const pId = laden("tempo", null);
+  const pi = TEMPI.findIndex(t => t.id === pId);
+  if (pi >= 0) tempoIndex = pi;
+  fragenAn = laden("fragen", true) !== false;
+  zeigeFragen();
+  $("fragenSchalter").onclick = wechsleFragen;
+  stoppAmPunkt = laden("stopp", false) === true;
+  zeigeStopp();
+  $("stoppSchalter").onclick = wechsleStopp;
+  $("stoppKnopf").onclick = wechsleStopp;
+  silbenAn = laden("silben", false) === true;
+  zeigeSilben();
+  $("silbenSchalter").onclick = wechsleSilben;
+  $("silbenKnopf").onclick = wechsleSilben;
+  stimmeAn = laden("stimme", false) === true;
+  zeigeStimme();
+  $("stimmeSchalter").onclick = wechsleStimme;
+  $("stimmeKnopf").onclick = wechsleStimme;
+  baueTextliste();
+  startTempo();
+})();
+</script>
+</body>
+</html>
